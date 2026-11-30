@@ -653,7 +653,9 @@ function variantes(codigo: string) {
 
 servir(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "GET") return json({ error: "Método não permitido." }, 405);
+  // GET para as chamadas do app; POST para as chamadas agendadas (cron usa net.http_post, ex.: ?sync=visitas).
+  // As rotas que alteram dados continuam protegidas por x-sync-token/admin; as de leitura só usam querystring e RLS.
+  if (req.method !== "GET" && req.method !== "POST") return json({ error: "Método não permitido." }, 405);
   try {
     const url = new URL(req.url);
     if (url.searchParams.has("aquecer")) return json(await aquecer());
