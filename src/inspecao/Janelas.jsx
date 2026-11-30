@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import * as api from './api'
 import { recarregarPorVersaoAntiga } from '../atualizacaoApp'
-import { valor, camposRelatorio, CAMPOS_DADOS_GERAIS } from './modelo'
+import { valor, camposRelatorio, CAMPOS_DADOS_GERAIS, semNomeCliente } from './modelo'
 
 export function Modal({ titulo, fechar, children, largo, icone: Icone }) {
   const fecharRef = useRef(fechar)
@@ -37,16 +37,17 @@ function corpoEmail(lista, mensagem) {
   const msg = mensagem.trim() ? `<p>${H(mensagem).replace(/\n/g, '<br>')}</p>` : ''
   if (lista.length === 1) {
     const i = lista[0]
-    const dados = camposRelatorio(i.dados_gerais, CAMPOS_DADOS_GERAIS)   // e-mail vai ao cliente: sem os "não imprimir"
+    // e-mail vai ao cliente: sem os "não imprimir" e sem o nome do cliente (só o código)
+    const dados = semNomeCliente(camposRelatorio(i.dados_gerais, CAMPOS_DADOS_GERAIS))
     return `<div style="font-family:Segoe UI,Arial;color:#173b5f;font-size:14px">${msg}` +
-      `<p>Segue em anexo inspeção do cliente <b>${H(Ou(valor(i.dados_gerais, 'Cliente')))}</b>, nota fiscal <b>${H(Ou(valor(i.dados_gerais, 'Nota fiscal')))}</b>, lote <b>${H(Ou(valor(i.dados_gerais, 'Lote')))}</b>, ` +
+      `<p>Segue em anexo inspeção do cliente código <b>${H(Ou(valor(i.dados_gerais, 'Código cliente')))}</b>, nota fiscal <b>${H(Ou(valor(i.dados_gerais, 'Nota fiscal')))}</b>, lote <b>${H(Ou(valor(i.dados_gerais, 'Lote')))}</b>, ` +
       `realizada em <b>${H(Ou(valor(i.dados_gerais, 'Data da inspeção')))}</b> (relatório Nº ${H(i.numero)}, revisão ${String(i.revisao).padStart(2, '0')}).</p>` +
       `<table style="border-collapse:collapse;font-size:13px">${dados.map((c) => `<tr><td style="padding:4px 12px 4px 0;color:#60758a">${H(c.rotulo)}</td><td style="padding:4px 0">${H(c.valor)}</td></tr>`).join('')}</table>` +
       `<p style="color:#60758a;font-size:12px">Finalizado por ${H(i.finalizado_por)}${i.finalizado_em ? ` em ${new Date(i.finalizado_em).toLocaleString('pt-BR')}` : ''}.</p></div>`
   }
   return `<div style="font-family:Segoe UI,Arial;color:#173b5f;font-size:14px">${msg}<p>Seguem em anexo ${lista.length} inspeção(ões):</p>` +
-    tabelaHtml(['Cliente', 'Código cliente', 'Nota fiscal', 'Lote', 'Data da inspeção', 'Relatório'],
-      lista.map((i) => [Ou(valor(i.dados_gerais, 'Cliente')), Ou(valor(i.dados_gerais, 'Código cliente')), Ou(valor(i.dados_gerais, 'Nota fiscal')), Ou(valor(i.dados_gerais, 'Lote')),
+    tabelaHtml(['Código cliente', 'Nota fiscal', 'Lote', 'Data da inspeção', 'Relatório'],
+      lista.map((i) => [Ou(valor(i.dados_gerais, 'Código cliente')), Ou(valor(i.dados_gerais, 'Nota fiscal')), Ou(valor(i.dados_gerais, 'Lote')),
         Ou(valor(i.dados_gerais, 'Data da inspeção')), `${i.numero} / rev ${String(i.revisao).padStart(2, '0')}`])) + '</div>'
 }
 
@@ -92,10 +93,11 @@ export function JanelaEmail({ itens, fechar, aoEnviar }) {
       for (const [k, parte] of partes.entries()) {
         setEstado({ fase: 'enviando', texto: partes.length > 1 ? `Enviando e-mail ${k + 1} de ${partes.length}...` : 'Enviando e-mail...' })
         const lista = parte.map((p) => p.it.ins)
-        const clientes = [...new Set(lista.map((i) => valor(i.dados_gerais, 'Cliente')).filter(Boolean))]
+        // assunto identifica o cliente só pelo código, nunca pelo nome
+        const codigos = [...new Set(lista.map((i) => valor(i.dados_gerais, 'Código cliente')).filter(Boolean))]
         const assunto = lista.length === 1
-          ? `Relatório de Inspeção Nº ${lista[0].numero} - rev ${String(lista[0].revisao).padStart(2, '0')}${clientes[0] ? ` - ${clientes[0]}` : ''}`
-          : `Relatórios de Inspeção - ${lista.length} inspeção(ões)${clientes.length === 1 ? ` - ${clientes[0]}` : ''}${partes.length > 1 ? ` (parte ${k + 1}/${partes.length})` : ''}`
+          ? `Relatório de Inspeção Nº ${lista[0].numero} - rev ${String(lista[0].revisao).padStart(2, '0')}${codigos[0] ? ` - cód. ${codigos[0]}` : ''}`
+          : `Relatórios de Inspeção - ${lista.length} inspeção(ões)${codigos.length === 1 ? ` - cód. ${codigos[0]}` : ''}${partes.length > 1 ? ` (parte ${k + 1}/${partes.length})` : ''}`
         const anexos = []
         for (const p of parte) anexos.push({ nome: rel.nomeArquivo(p.it.ins, 'pdf'), base64: await rel.paraBase64(p.blob) })
         await api.enviarEmail({ para: destinos, assunto, html: corpoEmail(lista, mensagem), anexos, inspecoes: lista.map((i) => ({ id: i.id, revisao: i.revisao })) })

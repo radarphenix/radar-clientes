@@ -3,7 +3,7 @@
 // fotos duas por linha em moldura fixa, rodapé com assinaturas e "página X de Y".
 // Carregado só quando alguém gera um relatório (import dinâmico): não pesa na tela.
 import {
-  caixaAlta, caixaFotos, caixaFrase, ajustarFoto, detalhamentosParaImprimir, camposRelatorio, dividirTecnicas, separarAdicionais, secoesRelatorio, FUNDO_MOLDURA,
+  caixaAlta, caixaFotos, caixaFrase, ajustarFoto, detalhamentosParaImprimir, camposRelatorio, dividirTecnicas, separarAdicionais, secoesRelatorio, FUNDO_MOLDURA, semNomeCliente,
   CAMPOS_DADOS_GERAIS, CAMPOS_TECNICOS, CAMPOS_TECNICOS_SAIDA,
 } from './modelo'
 import { urlFoto } from './api'
@@ -58,7 +58,7 @@ async function preparar(ins, dets, fotos, interno) {
     sec, logo, itens: fotosItens,
     interno,
     saida: separarAdicionais(sec.saida ? camposRelatorio(ins.informacoes_tecnicas_saida, CAMPOS_TECNICOS_SAIDA, interno) : [], CAMPOS_TECNICOS_SAIDA),
-    dados: separarAdicionais(camposRelatorio(ins.dados_gerais, CAMPOS_DADOS_GERAIS, interno), CAMPOS_DADOS_GERAIS),
+    dados: separarAdicionais(semNomeCliente(camposRelatorio(ins.dados_gerais, CAMPOS_DADOS_GERAIS, interno)), CAMPOS_DADOS_GERAIS),
     tecnicas: dividirTecnicas(camposRelatorio(ins.informacoes_tecnicas, CAMPOS_TECNICOS, interno)),
     conclusao: linhas(ins.conclusao),
   }

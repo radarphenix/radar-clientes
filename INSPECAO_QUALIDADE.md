@@ -269,9 +269,22 @@ real 20261028-165038: 4 páginas (sem encolher seriam 6).
 - Desktop: não tem checklist nem resumo, nada a levar.
 - Teste 04/11/2026: resumo de duas inspeções reais (1 folha cada), checklist, botão em 1920/1366/390.
 
+## Parte 11 (30/11/2026): saídas identificam o cliente só pelo código
+
+Regra nova: nas **saídas** (resumo, PDF, Word e e-mail) o cliente sai **só pelo código**, nunca pelo nome.
+Nas telas de trabalho (lista de inspeções, editor) o nome continua, para o operador achar o cliente.
+
+- Radar: helper `semNomeCliente` em `src/inspecao/modelo.js`; aplicado no resumo (`resumo.js`, destaque passou
+  a "Código cliente"), no PDF/Word (`relatorio.js`) e no e-mail (`Janelas.jsx`: texto, tabela e assunto, todos
+  por código). Build e lint ok.
+- Desktop irmão **MWInspecaoQualidade** (mesma entrega): helper `Inspecao.SemNomeCliente`; aplicado em
+  `PdfService.cs`, `WordService.cs` e no e-mail/assunto em `MainForm.cs` (`CorpoEmail`, `CorpoEmailVarias`).
+  O título do diálogo de envio e as grades na tela seguem com o nome (tela). Compilado e republicado em
+  `Publicar\MWInspecaoQualidade\` (self-contained 171 MB).
+
 ## Falta
 
-- [ ] Rodar `Publicar\MWInspecaoQualidade\Atualizar.cmd` (`.exe` de 171 MB já pronto, Parte 7) - deploy na rede, pelo usuário
+- [ ] Rodar `Publicar\MWInspecaoQualidade\Atualizar.cmd` (`.exe` de 171 MB já pronto, Partes 7 e 11) - deploy na rede, pelo usuário
 - [ ] Definir a data da virada (desktop só leitura)
 - [ ] Fluxo de aprovação (aprovar a inspeção) - ainda não existe
 - [x] Desktop: busca de cliente, tipos e modelos ficam só no Radar (diferença aceita, 30/10/2026)

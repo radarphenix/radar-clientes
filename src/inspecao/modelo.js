@@ -88,6 +88,10 @@ export const imprimeParaCliente = (c, padrao) => padrao.includes(c.rotulo) || c.
 export const camposRelatorio = (campos, padrao, interno = false) =>
   preenchidos(campos).filter((c) => interno || imprimeParaCliente(c, padrao))
 
+/** Nas saídas (resumo, PDF, Word, e-mail) o cliente é identificado só pelo "Código cliente" - nunca pelo
+ *  nome. Remove o campo "Cliente" das listas de dados gerais que vão para impressão/envio. */
+export const semNomeCliente = (campos) => (campos || []).filter((c) => c.rotulo !== 'Cliente')
+
 /** Na impressão os campos adicionais saem num bloco próprio ("Informações adicionais"), depois dos padrão. */
 export const separarAdicionais = (campos, padrao) => ({
   padrao: campos.filter((c) => padrao.includes(c.rotulo)),

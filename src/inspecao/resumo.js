@@ -5,7 +5,7 @@
 // Carregado só quando alguém gera o resumo (import dinâmico).
 import {
   CAMPOS_DADOS_GERAIS, CAMPOS_TECNICOS, CAMPOS_TECNICOS_SAIDA, MEDIDAS_INFORMADAS, MEDIDAS_AFERIDAS,
-  preenchidos, valor, temSaida, caixaAlta, caixaFrase, detalhamentosParaImprimir,
+  preenchidos, valor, temSaida, caixaAlta, caixaFrase, detalhamentosParaImprimir, semNomeCliente,
 } from './modelo'
 
 const AZUL_ESCURO = [0x12, 0x3f, 0x73]
@@ -96,9 +96,10 @@ function desenhar(jsPDF, ins, dets, fotos, k, quebrar) {
 
   // ---------------------------------------------------------------- identificação (todos os dados gerais preenchidos)
   secao('IDENTIFICAÇÃO')
-  const dados = preenchidos(ins.dados_gerais)
+  // nas saídas o cliente sai só pelo código, nunca pelo nome
+  const dados = semNomeCliente(preenchidos(ins.dados_gerais))
   const ordem = (l, padrao) => [...l].sort((a, b) => (padrao.indexOf(a.rotulo) + 1 || 99) - (padrao.indexOf(b.rotulo) + 1 || 99))
-  grade(ordem(dados, CAMPOS_DADOS_GERAIS), 4, ['Cliente', 'Nota fiscal', 'Lote'])
+  grade(ordem(dados, CAMPOS_DADOS_GERAIS), 4, ['Código cliente', 'Nota fiscal', 'Lote'])
   if (!dados.length) { fonte(8.5); cor(CINZA); pdf.text('Nenhum dado geral preenchido.', PAG.esq, y + 0.3); y += 0.5 }
 
   // ---------------------------------------------------------------- medidas lado a lado
