@@ -299,6 +299,21 @@ export default function PainelBIFaturamento({ modo = "faturamento" }) {
   const entradasCaixa = soma(periodo.r, (x) => n(x.valor));
   // Carteira vencida (estoque), com o recorte escolhido pelo vencimento.
   const emAberto = financeiroF.filter((x) => n(x.valor_saldo) > 0);
+  // Recebimentos por banco (01/12/2026): banco = portador do lançamento (GFLANCAM.CD_PORTADOR).
+  // Mesma base dos cards de Caixa (títulos que vencem no período, posição na data de referência).
+  const bancoDoTitulo = (x) => (x.nome_portador || x.codigo_portador || "").trim() || "Sem portador";
+  const porBanco = (() => {
+    const m = new Map();
+    titulosPeriodo.forEach((x) => {
+      const b = bancoDoTitulo(x);
+      const a = m.get(b) || { banco: b, titulos: [], previsto: 0, recebido: 0, vencido: 0, aVencer: 0 };
+      const saldo = n(x.valor_saldo);
+      a.titulos.push(x); a.previsto += n(x.valor); a.recebido += n(x.valor) - saldo;
+      if (saldo > 0) { if (x.data_vencimento < referencia) a.vencido += saldo; else a.aVencer += saldo; }
+      m.set(b, a);
+    });
+    return [...m.values()].map((a) => ({ ...a, falta: a.vencido + a.aVencer })).sort((a, b) => b.previsto - a.previsto);
+  })();
   const inicioVencidos = inicioRecorte(referencia, recorteVencidos);
   const rotuloRecorte = RECORTES_VENCIDOS.find(([t]) => t === recorteVencidos)[1].toLowerCase();
   const vencidos = emAberto.filter((x) => x.data_vencimento < referencia && (!inicioVencidos || x.data_vencimento >= inicioVencidos));
@@ -453,7 +468,7 @@ export default function PainelBIFaturamento({ modo = "faturamento" }) {
   ];
   const COL_TITULOS = [
     { chave: "vencimento", rotulo: "Vencimento", tipo: "data" }, { chave: "liquidacao", rotulo: "Liquidação", tipo: "data" },
-    { chave: "nf", rotulo: "NF" }, { chave: "lancamento", rotulo: "Lançamento" }, { chave: "cliente", rotulo: "Cliente" },
+    { chave: "nf", rotulo: "NF" }, { chave: "lancamento", rotulo: "Lançamento" }, { chave: "cliente", rotulo: "Cliente" }, { chave: "banco", rotulo: "Banco (portador)" },
     { chave: "valor", rotulo: "Valor", tipo: "moeda" }, { chave: "recebido", rotulo: "Recebido", tipo: "moeda" },
     { chave: "saldo", rotulo: "Saldo", tipo: "moeda" }, { chave: "atraso", rotulo: "Dias de atraso", tipo: "numero" },
   ];
@@ -486,7 +501,7 @@ export default function PainelBIFaturamento({ modo = "faturamento" }) {
   })).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   const linhasTitulos = (lista) => lista.map((x) => ({
     id: x.id, vencimento: x.data_vencimento, liquidacao: x.data_ultima_liquidacao, nf: x.serie ? `${x.nf}/${x.serie}` : x.nf,
-    lancamento: x.cd_lancamento, cliente: nomesClientes.get(x.cd_empresa) || x.cd_empresa,
+    lancamento: x.cd_lancamento, cliente: nomesClientes.get(x.cd_empresa) || x.cd_empresa, banco: bancoDoTitulo(x),
     valor: n(x.valor), recebido: n(x.valor) - n(x.valor_saldo), saldo: n(x.valor_saldo),
     atraso: n(x.valor_saldo) > 0 && x.data_vencimento < referencia ? diasEntre(x.data_vencimento, referencia) : 0,
   })).sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)));
@@ -525,6 +540,7 @@ export default function PainelBIFaturamento({ modo = "faturamento" }) {
     }));
     const wb = XLSX.utils.book_new();
     if (recebimentos) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhasReceber), "Vencidos por cliente");
+    if (recebimentos) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(porBanco.map((x) => ({ Banco: x.banco, Titulos: x.titulos.length, Previsto: x.previsto, Recebido: x.recebido, "Falta receber": x.falta, Vencido: x.vencido, "A vencer": x.aVencer }))), "Por banco");
     else XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhasDocs), "Pedidos e notas");
     XLSX.writeFile(wb, `bi_${modo}_${inicio}_a_${fim}.xlsx`);
   }
@@ -672,6 +688,23 @@ export default function PainelBIFaturamento({ modo = "faturamento" }) {
         {" "}Entradas de caixa no período, inclusive de títulos de outros meses:{" "}
         <button type="button" className="bi-link" onClick={() => abrir("Entradas de caixa (liquidações no período)", COL_TITULOS, linhasTitulos(periodo.r))}>{moeda(entradasCaixa)}</button>.
       </p>
+
+      <div className="bi-chart-card">
+        <div className="bi-chart-cabecalho"><h3>Por banco (portador) · recebido × falta receber</h3><span className="bi-contagem">{porBanco.length} banco(s)</span></div>
+        {porBanco.length ? <div className="bi-tabela-container"><table className="bi-tabela">
+          <thead><tr><th>Banco</th><th>Títulos</th><th>Previsto</th><th>Recebido</th><th title="Recebido sobre o previsto">% recebido</th><th>Falta receber</th><th>Vencido</th><th>A vencer</th></tr></thead>
+          <tbody>{porBanco.map((x) => <tr key={x.banco} className="bi-linha-clicavel" tabIndex={0} title="Ver títulos do banco"
+            onClick={() => abrir(`Títulos do período · ${x.banco}`, COL_TITULOS, linhasTitulos(x.titulos))}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.click(); }}>
+            <td className="bi-celula-nome" title={x.banco}>{x.banco}</td><td>{x.titulos.length}</td><td>{moeda(x.previsto)}</td>
+            <td className="bi-delta-bom">{moeda(x.recebido)}</td><td>{x.previsto ? pct(x.recebido / x.previsto) : "—"}</td>
+            <td><strong>{moeda(x.falta)}</strong></td><td className={x.vencido ? "bi-delta-ruim" : ""}>{moeda(x.vencido)}</td><td>{moeda(x.aVencer)}</td>
+          </tr>)}</tbody>
+          <tfoot><tr><th>Total</th><th>{titulosPeriodo.length}</th><th>{moeda(soma(porBanco, (x) => x.previsto))}</th><th>{moeda(soma(porBanco, (x) => x.recebido))}</th>
+            <th>{soma(porBanco, (x) => x.previsto) ? pct(soma(porBanco, (x) => x.recebido) / soma(porBanco, (x) => x.previsto)) : "—"}</th>
+            <th>{moeda(soma(porBanco, (x) => x.falta))}</th><th>{moeda(soma(porBanco, (x) => x.vencido))}</th><th>{moeda(soma(porBanco, (x) => x.aVencer))}</th></tr></tfoot>
+        </table></div> : <p className="bi-vazio">Nenhum título com vencimento no período.</p>}
+      </div>
 
       <h4 className="bi-subtitulo">Carteira vencida</h4>
       <div className="bi-recorte">
