@@ -1430,7 +1430,9 @@ O servidor confere as mesmas permissoes: esconder o menu nao e a unica protecao.
   ou "Do celular" (QR Code: no celular, "Tirar foto" abre a camera e "Escolher da galeria" pega varias de uma vez; as fotos
   aparecem no computador; fechar invalida o codigo).
 - **Salvar:** e automatico, alguns segundos depois de cada alteracao (barra de baixo mostra "Salvo as ...").
-  Quem abre primeiro edita; os outros veem quem esta editando e acompanham ao vivo.
+  Abrir para ver nao trava. A inspecao so fica presa para uma pessoa quando ela cria a inspecao, clica em\r
+  **Reabrir** ou comeca a alterar um rascunho livre; os outros veem quem esta editando e acompanham ao vivo.\r
+  Ao clicar em **Finalizar**, a inspecao libera na hora para todos (sem esperar a pessoa sair da tela).
 - **Finalizar** bloqueia a edicao; **Reabrir** (aprovador) libera e a proxima alteracao abre nova revisao.
 - **Cliente:** digite parte do nome ou o codigo e escolha na lista do cadastro: Cliente e Codigo cliente
   se preenchem sozinhos. Se o cliente tem **modelo proprio** e nenhum item foi preenchido ainda, os itens do

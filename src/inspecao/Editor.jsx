@@ -47,6 +47,7 @@ function CampoCliente({ valor, leitura, escolher, mudar }) {
 
 const SALVAR_APOS_MS = 4000   // salvamento automático, como no desktop
 const RENOVAR_TRAVA_MS = 60000
+const CONFERIR_MS = 15000     // releitura de segurança de quem só está vendo (o normal é o aviso ao vivo)
 
 // Grupos de campos na tela (o relatório continua com a ordem de CAMPOS_DADOS_GERAIS / CAMPOS_TECNICOS)
 const GRUPOS_IDENT = [
@@ -147,6 +148,7 @@ export default function Editor({ id, papel, nome, voltar }) {
   const salvoRef = useRef('')
   const timer = useRef(null)
   const estado = useRef({})
+  const recarregarRef = useRef(null)   // releitura usada pelo marcar (declarada antes dele)
   // o salvamento roda fora do render (timer, ao sair): lê sempre o estado mais novo por aqui
   useEffect(() => { estado.current = { ins, dets, fotos } })
   // Editor aberto: a atualização automática do app não recarrega a página por baixo dele.
@@ -177,12 +179,32 @@ export default function Editor({ id, papel, nome, voltar }) {
     }
   }, [])
 
+  // Trava: só ao criar (já vem gravada no criar), ao Reabrir ou ao começar a alterar um rascunho livre.
+  // Abrir para ver NÃO trava. Quem não tem a trava lê o dono dela de cada releitura (ao vivo).
+  const tenho = useRef(false)
+  const travando = useRef(false)
+  const eu = useRef(null)
+  const pegarTrava = useCallback(async () => {
+    const quem = await api.tentarTravar(id, nome).catch((e) => e.message || 'outro usuário')
+    tenho.current = !quem
+    setDono(quem)
+    return !quem
+  }, [id, nome])
+
   const marcar = useCallback(() => {
+    if (!tenho.current && !travando.current) {
+      travando.current = true
+      pegarTrava().then((ok) => {
+        travando.current = false
+        // outra pessoa pegou antes: descarta o que foi digitado e mostra o que está gravado
+        if (!ok) { clearTimeout(timer.current); sujo.current = false; setSalvo({ estado: 'ok', quando: null }); recarregarRef.current?.() }
+      })
+    }
     sujo.current = true
     setSalvo({ estado: 'pendente', quando: null })
     clearTimeout(timer.current)
     timer.current = setTimeout(salvarAgora, SALVAR_APOS_MS)
-  }, [salvarAgora])
+  }, [salvarAgora, pegarTrava])
 
   const leitura = !ins || ins.finalizado || !!dono || !pode(papel, 'inspetor')
 
@@ -193,6 +215,13 @@ export default function Editor({ id, papel, nome, voltar }) {
     // leituras saem em paralelo (abrir, trava, ao vivo) e podem chegar fora de ordem:
     // a resposta de uma leitura antiga é descartada
     if (minha !== leituras.current) return
+    // a trava vem de toda releitura: liberou (finalizou, saiu ou venceu) -> todos veem na hora
+    if (eu.current === null) eu.current = await api.meuId()
+    const outro = api.donoDaTrava(d.ins, eu.current)
+    if (!travando.current) {
+      tenho.current = !outro && d.ins.editando_por === eu.current && new Date(d.ins.editando_ate).getTime() > Date.now()
+      setDono(outro)
+    }
     // conferido DEPOIS da leitura: se a pessoa digitou enquanto ela chegava, a tela não é sobrescrita
     // (uma leitura atrasada apagava o que acabara de ser digitado); só as fotos entram
     if (sujo.current || salvando.current || trocando.current) { setFotos(d.fotos); return }
@@ -200,30 +229,26 @@ export default function Editor({ id, papel, nome, voltar }) {
     salvoRef.current = conteudo(d.ins, d.dets, d.fotos)
   }, [id])
 
-  // abrir: carrega e tenta travar; renova a cada minuto; libera ao sair
+  useEffect(() => { recarregarRef.current = () => recarregar().catch(() => {}) }, [recarregar])
+
+  // abrir: só carrega (não trava). Com a trava: renova a cada minuto e libera ao sair.
+  // Sem a trava: além do aviso ao vivo, relê a cada 15 s (se o canal ao vivo cair, a tela não fica parada).
   useEffect(() => {
-    let vivo = true
     recarregar().catch((e) => setErro(e.message))
-    const travar = async () => {
-      if (!pode(papel, 'inspetor')) return
-      const quem = await api.tentarTravar(id, nome).catch(() => null)
-      if (vivo) setDono(quem)
-      if (vivo && !quem) recarregar().catch(() => {})
-    }
-    travar()
-    const renova = setInterval(travar, RENOVAR_TRAVA_MS)
-    const sair = () => { api.liberarTrava(id) }
+    const renova = setInterval(() => { if (tenho.current) api.tentarTravar(id, nome).catch(() => {}) }, RENOVAR_TRAVA_MS)
+    const confere = setInterval(() => { if (!tenho.current && !document.hidden) recarregar().catch(() => {}) }, CONFERIR_MS)
+    const sair = () => { if (tenho.current) api.liberarTrava(id) }
     window.addEventListener('beforeunload', sair)
     const canal = api.supabase.channel(`inspecao-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inspecao_fotos', filter: `inspecao_id=eq.${id}` }, () => recarregar())
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'inspecoes', filter: `id=eq.${id}` }, () => recarregar())
       .subscribe()
     return () => {
-      vivo = false
       clearInterval(renova)
+      clearInterval(confere)
       window.removeEventListener('beforeunload', sair)
       api.supabase.removeChannel(canal)
-      salvarAgora().finally(() => api.liberarTrava(id))
+      salvarAgora().finally(() => { if (tenho.current) api.liberarTrava(id) })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -255,11 +280,20 @@ export default function Editor({ id, papel, nome, voltar }) {
   async function finalizar() {
     if (!confirm(`Finalizar o relatório Nº ${ins.numero} (revisão ${String(ins.revisao).padStart(2, '0')})?\n\nEle fica bloqueado para edição. Para alterar depois, use "Reabrir".`)) return
     await salvarAgora()
-    try { setIns(await api.finalizar(estado.current.ins, dets, fotos, nome)) } catch (e) { setErro(e.message) }
+    try {
+      const fin = await api.finalizar(estado.current.ins, dets, fotos, nome)   // já solta a trava
+      tenho.current = false
+      setIns(fin); setDono(null)
+    } catch (e) { setErro(e.message) }
   }
 
   async function reabrir() {
-    try { await api.reabrir(ins.id); setIns({ ...ins, finalizado: false }) } catch (e) { setErro(e.message) }
+    try {
+      await api.reabrir(ins.id, nome)   // reabre e trava para mim numa gravação só
+      tenho.current = true
+      setDono(null)
+      setIns({ ...ins, finalizado: false })
+    } catch (e) { setErro(e.message); recarregar().catch(() => {}) }
   }
 
   async function excluir() {
@@ -323,7 +357,7 @@ export default function Editor({ id, papel, nome, voltar }) {
             {status === 'edicao' ? `Em edição por ${dono}` : status === 'finalizada' ? 'Finalizada' : 'Rascunho'}
           </span>
         </div>
-        {dono && <div className="iq-aviso"><Lock size={16} /> {dono} está editando esta inspeção. Você vê as alterações dela ao vivo; a edição libera quando ela sair.</div>}
+        {dono && <div className="iq-aviso"><Lock size={16} /> {dono} está editando esta inspeção. Você vê as alterações ao vivo; a edição libera quando ela finalizar ou sair.</div>}
         {ins.finalizado && !dono && (
           <div className="iq-aviso ok"><CheckCircle2 size={16} /> Finalizada{ins.finalizado_por ? ` por ${ins.finalizado_por}` : ''}{ins.finalizado_em ? ` em ${new Date(ins.finalizado_em).toLocaleString('pt-BR')}` : ''}. Para alterar, reabra: a próxima alteração abre a revisão {String(ins.ultima_revisao_finalizada + 1).padStart(2, '0')}.</div>
         )}

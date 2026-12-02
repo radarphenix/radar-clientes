@@ -292,3 +292,22 @@ Nas telas de trabalho (lista de inspeções, editor) o nome continua, para o ope
 - [x] Google Drive autorizado (28/10/2026, projeto do Google "Em produção", segredos gravados) e fotos testadas: upload, celular pelo QR, foto ampliada (legenda/ordem/tirar), reabrir, PDF/Word/zip com fotos
 - [x] Importar com fotos (junto com a pasta real do desktop) — nº 20261028-165038, 7 fotos ao Drive, sem avisos (28/10/2026)
 - [x] Rodar o Importar com a pasta real do desktop — pasta `\\100.91.50.50\Inspecoes\Inspecoes` (28/10/2026)
+
+## Trava de edição (revisão de 02/12/2026)
+
+Problema relatado: só abrir a inspeção já travava para os outros, e depois de Finalizar os demais demoravam
+a ver. Causas: o Editor travava ao montar; a trava só saía quando a pessoa fechava a tela; quem estava
+vendo só relia a trava a cada 60 s (a releitura ao vivo não atualizava o "Em edição por") e, quando ela
+vencia, passava a ser o dono.
+
+Regra nova:
+- **Abrir não trava.** Trava ao **criar** (`criar` já grava `editando_*`), ao **Reabrir** (`reabrir` reabre e
+  trava numa gravação só; recusa se outra pessoa tem a trava) e ao **começar a alterar um rascunho livre**
+  (primeiro campo alterado; se outra pessoa pegou antes, o digitado é descartado e a tela relê).
+- **Finalizar solta a trava na mesma gravação** (`finalizar` zera `editando_*`): um aviso ao vivo só.
+- O dono da trava sai de toda releitura (`donoDaTrava`): o aviso ao vivo já atualiza o "Em edição por".
+- Só quem tem a trava renova (60 s) e libera ao sair.
+- Releitura de segurança se o canal ao vivo cair: editor de quem só vê a cada 15 s; lista a cada 20 s
+  (só com a aba visível).
+- **Pendente:** o desktop MWInspecaoQualidade ainda trava ao abrir (arquivo `.editando`); alinhar se o
+  desktop ainda for usado para editar.

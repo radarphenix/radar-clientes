@@ -36,7 +36,9 @@ export async function titulosDetalhamentoPadrao() {
 /** Cria a inspeção com os 9 itens padrão. Se outro computador pegou o mesmo número no mesmo
  *  segundo, acrescenta -2, -3... (como CriarNova() do desktop). */
 export async function criar(nomeUsuario) {
-  const base = novaInspecao(nomeUsuario)
+  // quem cria já sai com a trava (criar é um dos dois momentos que travam; o outro é Reabrir)
+  const { data: { user } } = await supabase.auth.getUser()
+  const base = { ...novaInspecao(nomeUsuario), ...travaPara(user.id, nomeUsuario) }
   const titulosPadrao = await titulosDetalhamentoPadrao()
   for (let n = 1; n < 20; n++) {
     const numero = n === 1 ? base.numero : `${base.numero}-${n}`
@@ -194,6 +196,21 @@ export async function tentarTravar(id, meuNome) {
 
 export const renovarTrava = (id, meuNome) => tentarTravar(id, meuNome)
 
+function travaPara(userId, nome) {
+  return { editando_por: userId, editando_nome: nome || '', editando_ate: new Date(Date.now() + VALIDADE_TRAVA_MIN * 60000).toISOString() }
+}
+
+/** Nome de quem está com a trava válida, se não for eu (null = livre ou minha). */
+export function donoDaTrava(ins, meuId) {
+  if (!ins?.editando_por || ins.editando_por === meuId) return null
+  return new Date(ins.editando_ate).getTime() > Date.now() ? (ins.editando_nome || 'outro usuário') : null
+}
+
+export async function meuId() {
+  const { data: { user } } = await supabase.auth.getUser()
+  return user?.id || null
+}
+
 export async function liberarTrava(id) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return
@@ -204,7 +221,9 @@ export async function liberarTrava(id) {
 // ------------------------------------------------------------------ revisões
 export async function finalizar(ins, dets, fotos, nome) {
   const agora = new Date().toISOString()
-  const campos = { finalizado: true, finalizado_em: agora, finalizado_por: nome, ultima_revisao_finalizada: ins.revisao }
+  // a trava sai na MESMA gravação: um aviso ao vivo só, e os outros já veem finalizada e livre
+  const campos = { finalizado: true, finalizado_em: agora, finalizado_por: nome, ultima_revisao_finalizada: ins.revisao,
+    editando_por: null, editando_nome: '', editando_ate: null }
   const { error } = await supabase.from('inspecoes').update(campos).eq('id', ins.id)
   falhou(error)
   const retrato = { ...ins, ...campos, detalhamentos: dets.map((d) => ({ ...d, fotos: fotos[d.id] || [] })) }
@@ -214,9 +233,19 @@ export async function finalizar(ins, dets, fotos, nome) {
   return { ...ins, ...campos }
 }
 
-export async function reabrir(id) {
-  const { error } = await supabase.from('inspecoes').update({ finalizado: false }).eq('id', id)
+/** Reabre e já trava para mim, numa gravação só; se outra pessoa estiver com a trava, não reabre. */
+export async function reabrir(id, meuNome) {
+  const { data: { user } } = await supabase.auth.getUser()
+  const agora = new Date().toISOString()
+  const { data, error } = await supabase.from('inspecoes')
+    .update({ finalizado: false, ...travaPara(user.id, meuNome) })
+    .eq('id', id).or(`editando_por.is.null,editando_ate.lt.${agora},editando_por.eq.${user.id}`)
+    .select('id')
   falhou(error)
+  if (!data.length) {
+    const { data: atual } = await supabase.from('inspecoes').select('editando_nome').eq('id', id).single()
+    throw new Error(`Não foi possível reabrir: ${atual?.editando_nome || 'outro usuário'} está editando esta inspeção.`)
+  }
 }
 
 export async function listarRevisoes(id) {

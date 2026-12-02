@@ -72,7 +72,9 @@ export default function PaginaInspecao({ nome, irParaLista = 0, abrirId = null, 
     recarregar()
     const canal = supabase.channel('inspecoes-lista')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inspecoes' }, recarregar).subscribe()
-    return () => { supabase.removeChannel(canal) }
+    // releitura de segurança: se o canal ao vivo cair, a lista não fica parada
+    const confere = setInterval(() => { if (!document.hidden) recarregar() }, 20000)
+    return () => { supabase.removeChannel(canal); clearInterval(confere) }
   }, [papel])
 
   // Abrir uma inspeção é um passo no histórico do navegador: o "voltar" (e o gesto de voltar do
