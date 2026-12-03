@@ -5,6 +5,7 @@
 import {
   caixaAlta, caixaFotos, caixaFrase, ajustarFoto, detalhamentosParaImprimir, camposRelatorio, dividirTecnicas, separarAdicionais, secoesRelatorio, FUNDO_MOLDURA, semNomeCliente,
   CAMPOS_DADOS_GERAIS, CAMPOS_TECNICOS, CAMPOS_TECNICOS_SAIDA,
+  ABA_RECEBIMENTO, ABA_SERVICOS, CAMPOS_SERVICO, TIPOS_OPERACAO, daAba, lerServicos, medidaFinal, formatarMedida, numeroBR, operacaoPreenchida,
 } from './modelo'
 import { urlFoto } from './api'
 import { marcasDe, urlComMarcas } from './marcas'
@@ -29,8 +30,23 @@ const dataHora = (iso) => { const d = new Date(iso); return `${pad(d.getDate())}
 const linhas = (s) => (s || '').replace(/\r/g, '').split('\n').map((l) => l.trimEnd()).filter((l, i, a) => l || a.slice(0, i).some(Boolean))
 
 // interno = versão completa (com os campos adicionais "não imprimir"), só para uso da Phenix
-export function nomeArquivo(ins, ext, interno = false) {
-  return `Relatorio_Inspecao_${ins.numero}_rev${pad(ins.revisao)}${interno ? '_INTERNO' : ''}.${ext}`
+// parte = completa | recebimento | servicos (aba Serviços na tela)
+const SUFIXO_PARTE = { completa: '', recebimento: '_RECEBIMENTO', servicos: '_SERVICOS' }
+export function nomeArquivo(ins, ext, interno = false, parte = 'completa') {
+  return `Relatorio_Inspecao_${ins.numero}_rev${pad(ins.revisao)}${SUFIXO_PARTE[parte] || ''}${interno ? '_INTERNO' : ''}.${ext}`
+}
+
+/** Cabeçalho e linhas do quadro de corte/emenda na impressão. */
+export const COLUNAS_OPERACOES = ['SERVIÇO', 'DIMENSÃO', 'ANTES', 'RETIRADO / ACRESCIDO', 'FINAL', 'OBSERVAÇÃO']
+export const LARGURAS_OPERACOES = [2.2, 2.4, 2.4, 3.0, 2.4, 5.2]   // soma 17,6 cm (largura útil)
+function linhasOperacoes(ops) {
+  const m = (v, u) => (v == null ? '' : `${formatarMedida(v)} ${u}`)
+  return ops.filter(operacaoPreenchida).map((op) => {
+    const t = TIPOS_OPERACAO[op.tipo] || TIPOS_OPERACAO.corte
+    const v = numeroBR(op.variacao)
+    return [t.nome, op.dimensao || '', m(numeroBR(op.antes), op.unidade), v == null ? '' : `${t.sinal < 0 ? '-' : '+'} ${m(v, op.unidade)}`,
+      m(medidaFinal(op), op.unidade), (op.obs || '').trim()]
+  })
 }
 
 async function imagem(url) {
@@ -42,25 +58,37 @@ async function imagem(url) {
 }
 
 /** Tudo que o relatório precisa, já com as regras aplicadas (igual ao desktop). */
-async function preparar(ins, dets, fotos, interno) {
-  const sec = secoesRelatorio(ins)
-  const itens = detalhamentosParaImprimir(dets, fotos)
+async function preparar(ins, dets, fotos, interno, parte = 'completa') {
+  const recebe = parte !== 'servicos'      // recebimento: saída, técnicas, detalhamento e conclusão
+  const servicos = parte !== 'recebimento'  // aba Serviços na tela
+  const sec = { ...secoesRelatorio(ins) }
+  if (!recebe) { sec.saida = null; sec.dados = 'DADOS GERAIS' }
   const logo = await imagem('/inspecao/logo_phenix.png').catch(() => null)
-  const fotosItens = []
-  for (const d of itens) {
-    const lista = []
-    for (const f of fotos[d.id] || []) {
-      try { lista.push({ ...(await imagem(await urlComMarcas(await urlFoto(f.id), marcasDe(f)))), legenda: f.legenda || '' }) } catch { /* foto indisponível: fica de fora */ }
+  async function comFotos(lista) {
+    const saida = []
+    for (const d of detalhamentosParaImprimir(lista, fotos)) {
+      const fs = []
+      for (const f of fotos[d.id] || []) {
+        try { fs.push({ ...(await imagem(await urlComMarcas(await urlFoto(f.id), marcasDe(f)))), legenda: f.legenda || '' }) } catch { /* foto indisponível: fica de fora */ }
+      }
+      saida.push({ titulo: caixaAlta(d.titulo), texto: linhas(caixaFrase(d.texto)), fotos: fs })
     }
-    fotosItens.push({ titulo: caixaAlta(d.titulo), texto: linhas(caixaFrase(d.texto)), fotos: lista })
+    return saida
   }
+  const sv = lerServicos(ins)
   return {
-    sec, logo, itens: fotosItens,
-    interno,
-    saida: separarAdicionais(sec.saida ? camposRelatorio(ins.informacoes_tecnicas_saida, CAMPOS_TECNICOS_SAIDA, interno) : [], CAMPOS_TECNICOS_SAIDA),
+    sec, logo, interno,
+    tipoDoc: parte === 'servicos' ? 'Relatório de Serviços' : 'Relatório de Inspeção',
+    titulo: parte === 'servicos' ? 'RELATÓRIO DE SERVIÇOS NA TELA' : ins.titulo || '',
+    itens: recebe ? await comFotos(daAba(dets, ABA_RECEBIMENTO)) : [],
+    saida: separarAdicionais(recebe && sec.saida ? camposRelatorio(ins.informacoes_tecnicas_saida, CAMPOS_TECNICOS_SAIDA, interno) : [], CAMPOS_TECNICOS_SAIDA),
     dados: separarAdicionais(semNomeCliente(camposRelatorio(ins.dados_gerais, CAMPOS_DADOS_GERAIS, interno)), CAMPOS_DADOS_GERAIS),
-    tecnicas: dividirTecnicas(camposRelatorio(ins.informacoes_tecnicas, CAMPOS_TECNICOS, interno)),
-    conclusao: linhas(ins.conclusao),
+    tecnicas: recebe ? dividirTecnicas(camposRelatorio(ins.informacoes_tecnicas, CAMPOS_TECNICOS, interno)) : { cliente: [], internas: [], adicionais: [] },
+    conclusao: recebe ? linhas(ins.conclusao) : [],
+    servico: separarAdicionais(servicos ? camposRelatorio(sv.campos, CAMPOS_SERVICO, interno) : [], CAMPOS_SERVICO),
+    operacoes: servicos ? linhasOperacoes(sv.operacoes) : [],
+    itensServ: servicos ? await comFotos(daAba(dets, ABA_SERVICOS)) : [],
+    parecerServ: servicos ? linhas(sv.parecer) : [],
   }
 }
 
@@ -68,9 +96,9 @@ async function preparar(ins, dets, fotos, interno) {
 
 const FOTO_MIN = 0.6   // menor escala aceita para a linha de fotos caber no fim da página
 
-export async function gerarPdf(ins, dets, fotos, { interno = false } = {}) {
+export async function gerarPdf(ins, dets, fotos, { interno = false, parte = 'completa' } = {}) {
   const { jsPDF } = await import('jspdf')
-  const r = await preparar(ins, dets, fotos, interno)
+  const r = await preparar(ins, dets, fotos, interno, parte)
   const pdf = new jsPDF({ unit: 'cm', format: 'a4' })
   pdf.setProperties({ title: `${ins.titulo} Nº ${ins.numero}`, author: ins.elaborado_por || '' })
   let y = PAG.topo
@@ -114,7 +142,7 @@ export async function gerarPdf(ins, dets, fotos, { interno = false } = {}) {
 
   function quadro() {
     const larg = [4.6, 4.2, 4.0, 4.8]
-    const itens = [['TIPO DE DOCUMENTO', 'Relatório de Inspeção'], ['NOME', `Nº ${ins.numero}`],
+    const itens = [['TIPO DE DOCUMENTO', r.tipoDoc], ['NOME', `Nº ${ins.numero}`],
       ['REVISÃO', pad(ins.revisao)], ['DATA', dataHora(ins.alterado_em)]]
     let x = PAG.esq
     pdf.setDrawColor(...AZUL_BORDA); pdf.setLineWidth(pt(0.75))
@@ -212,9 +240,42 @@ export async function gerarPdf(ins, dets, fotos, { interno = false } = {}) {
     }
   }
 
+  function tabelaOperacoes(linhasOp) {
+    const larg = LARGURAS_OPERACOES
+    const desenhar = (cels, cabec) => {
+      fonte(cabec ? 7 : 8.5, cabec)
+      const blocos = cels.map((t, k) => pdf.splitTextToSize(t || '', larg[k] - 0.25))
+      const h = 0.22 + Math.max(1, ...blocos.map((b) => b.length)) * (cabec ? 0.32 : 0.38)
+      garantir(h)
+      let x = PAG.esq
+      pdf.setDrawColor(...AZUL_BORDA); pdf.setLineWidth(pt(0.5))
+      blocos.forEach((b, k) => {
+        if (cabec) { pdf.setFillColor(...FUNDO_ROTULO); pdf.rect(x, y, larg[k], h, 'FD') } else pdf.rect(x, y, larg[k], h)
+        cor(cabec ? AZUL : TEXTO); pdf.text(b, x + 0.12, y + (cabec ? 0.38 : 0.42))
+        x += larg[k]
+      })
+      y += h
+    }
+    desenhar(COLUNAS_OPERACOES, true)
+    linhasOp.forEach((l) => desenhar(l, false))
+  }
+
+  function itensPdf(lista) {
+    lista.forEach((d, n) => {
+      const nLinhas = d.texto.reduce((s, p) => s + pdf.splitTextToSize(p, UTIL).length, 0)
+      const foto1 = d.fotos.length ? caixaFotos().alturaCm * FOTO_MIN + 1 : 0
+      garantir(1.2 + (nLinhas <= 4 ? nLinhas * 0.5 + foto1 : 0))
+      y += pt(10)
+      fonte(11, true); cor(AZUL); pdf.text(`${n + 1}. ${d.titulo}`.trim(), PAG.esq, y + 0.35)
+      y += 0.35 + pt(8)
+      paragrafos(d.texto)
+      if (d.fotos.length) tabelaFotos(d.fotos)
+    })
+  }
+
   quadro()
   y += pt(18)
-  fonte(16, true); cor(AZUL_ESCURO); pdf.text(ins.titulo || '', PAG.l / 2, y + 0.5, { align: 'center' })
+  fonte(16, true); cor(AZUL_ESCURO); pdf.text(r.titulo, PAG.l / 2, y + 0.5, { align: 'center' })
   y += 0.5 + pt(4)
   if (r.interno) {
     y += pt(6)
@@ -233,19 +294,16 @@ export async function gerarPdf(ins, dets, fotos, { interno = false } = {}) {
   blocosPdf(r.sec.saida, [[null, r.saida.padrao], [r.sec.adicionais, r.saida.adicionais]])
   blocosPdf(r.sec.dados, [[null, r.dados.padrao], [r.sec.adicionais, r.dados.adicionais]])
   blocosPdf(r.sec.tecnicas, [[r.sec.tecCliente, r.tecnicas.cliente], [r.sec.tecInternas, r.tecnicas.internas], [r.sec.adicionais, r.tecnicas.adicionais]])
-  if (r.itens.length) {
-    secao(r.sec.detalhamento)
-    r.itens.forEach((d, n) => {
-      const nLinhas = d.texto.reduce((s, p) => s + pdf.splitTextToSize(p, UTIL).length, 0)
-      const foto1 = d.fotos.length ? caixaFotos().alturaCm * FOTO_MIN + 1 : 0
-      garantir(1.2 + (nLinhas <= 4 ? nLinhas * 0.5 + foto1 : 0))
-      y += pt(10)
-      fonte(11, true); cor(AZUL); pdf.text(`${n + 1}. ${d.titulo}`.trim(), PAG.esq, y + 0.35)
-      y += 0.35 + pt(8)
-      paragrafos(d.texto)
-      if (d.fotos.length) tabelaFotos(d.fotos)
-    })
+  if (r.itens.length) { secao(r.sec.detalhamento); itensPdf(r.itens) }
+  // aba Serviços na tela: depois do recebimento, antes da conclusão
+  if (r.servico.padrao.length || r.servico.adicionais.length || r.operacoes.length) {
+    secao(r.sec.servicos)
+    if (r.servico.padrao.length) tabelaCampos(r.servico.padrao)
+    if (r.servico.adicionais.length) { subtitulo(r.sec.adicionais); tabelaCampos(r.servico.adicionais) }
+    if (r.operacoes.length) { subtitulo(r.sec.operacoes); tabelaOperacoes(r.operacoes) }
   }
+  if (r.itensServ.length) { secao(r.sec.detServicos); itensPdf(r.itensServ) }
+  if (r.parecerServ.length) { secao(r.sec.parecerServicos); paragrafos(r.parecerServ) }
   if (r.conclusao.length) { secao(r.sec.conclusao); paragrafos(r.conclusao) }
 
   const total = pdf.getNumberOfPages()
@@ -254,9 +312,9 @@ export async function gerarPdf(ins, dets, fotos, { interno = false } = {}) {
 }
 
 // ======================================================================== Word
-export async function gerarWord(ins, dets, fotos, { interno = false } = {}) {
+export async function gerarWord(ins, dets, fotos, { interno = false, parte = 'completa' } = {}) {
   const d = await import('docx')
-  const r = await preparar(ins, dets, fotos, interno)
+  const r = await preparar(ins, dets, fotos, interno, parte)
   const CM = 567                       // twips por cm
   const PX = 37.8                      // pixels (96 dpi) por cm, usado pelo ImageRun
   const run = (texto, cor, tam, negrito = false) => new d.TextRun({ text: texto || '', color: hex(cor), size: tam, bold: negrito, font: 'Arial' })
@@ -305,10 +363,10 @@ export async function gerarWord(ins, dets, fotos, { interno = false } = {}) {
 
   const corpo = []
   corpo.push(tabela([new d.TableRow({
-    children: [['TIPO DE DOCUMENTO', 'Relatório de Inspeção', 4.6], ['NOME', `Nº ${ins.numero}`, 4.2], ['REVISÃO', pad(ins.revisao), 4.0], ['DATA', dataHora(ins.alterado_em), 4.8]]
+    children: [['TIPO DE DOCUMENTO', r.tipoDoc, 4.6], ['NOME', `Nº ${ins.numero}`, 4.2], ['REVISÃO', pad(ins.revisao), 4.0], ['DATA', dataHora(ins.alterado_em), 4.8]]
       .map(([rot, val, l]) => celula([new d.Paragraph({ children: [run(rot, AZUL, 15, true)] }), new d.Paragraph({ children: [run(val, AZUL_ESCURO, 18)] })], l, { borders: todas(AZUL_BORDA, 6) })),
   })], [4.6, 4.2, 4.0, 4.8]))
-  corpo.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { before: 360, after: 80 }, children: [run(ins.titulo, AZUL_ESCURO, 32, true)] }))
+  corpo.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { before: 360, after: 80 }, children: [run(r.titulo, AZUL_ESCURO, 32, true)] }))
   if (r.interno) corpo.push(new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { after: 80 }, children: [run('VERSÃO INTERNA - USO EXCLUSIVO PHENIX - NÃO ENVIAR AO CLIENTE', [0xb4, 0x23, 0x18], 18, true)] }))
 
   const secao = (t) => corpo.push(new d.Paragraph({ keepNext: true, spacing: { before: 280, after: 120 },
@@ -369,14 +427,29 @@ export async function gerarWord(ins, dets, fotos, { interno = false } = {}) {
   blocosWord(r.sec.saida, [[null, r.saida.padrao], [r.sec.adicionais, r.saida.adicionais]])
   blocosWord(r.sec.dados, [[null, r.dados.padrao], [r.sec.adicionais, r.dados.adicionais]])
   blocosWord(r.sec.tecnicas, [[r.sec.tecCliente, r.tecnicas.cliente], [r.sec.tecInternas, r.tecnicas.internas], [r.sec.adicionais, r.tecnicas.adicionais]])
-  if (r.itens.length) {
-    secao(r.sec.detalhamento)
-    r.itens.forEach((it, n) => {
-      corpo.push(new d.Paragraph({ keepNext: true, spacing: { before: 200, after: 160 }, children: [run(`${n + 1}. ${it.titulo}`.trim(), AZUL, 22, true)] }))
-      it.texto.forEach(texto)
-      if (it.fotos.length) fotosTabela(it.fotos)
-    })
+  const itensWord = (lista) => lista.forEach((it, n) => {
+    corpo.push(new d.Paragraph({ keepNext: true, spacing: { before: 200, after: 160 }, children: [run(`${n + 1}. ${it.titulo}`.trim(), AZUL, 22, true)] }))
+    it.texto.forEach(texto)
+    if (it.fotos.length) fotosTabela(it.fotos)
+  })
+  const operacoesWord = (linhasOp) => {
+    const cel = (t, k, cabec) => celula([new d.Paragraph({ children: [run(t, cabec ? AZUL : TEXTO, cabec ? 14 : 17, cabec)] })], LARGURAS_OPERACOES[k],
+      { borders: todas(AZUL_BORDA), verticalAlign: d.VerticalAlign.CENTER, ...(cabec ? { shading: { type: d.ShadingType.CLEAR, fill: hex(FUNDO_ROTULO), color: 'auto' } } : {}) })
+    corpo.push(tabela([
+      new d.TableRow({ tableHeader: true, cantSplit: true, children: COLUNAS_OPERACOES.map((t, k) => cel(t, k, true)) }),
+      ...linhasOp.map((l) => new d.TableRow({ cantSplit: true, children: l.map((t, k) => cel(t, k, false)) })),
+    ], LARGURAS_OPERACOES))
   }
+  if (r.itens.length) { secao(r.sec.detalhamento); itensWord(r.itens) }
+  // aba Serviços na tela: depois do recebimento, antes da conclusão
+  if (r.servico.padrao.length || r.servico.adicionais.length || r.operacoes.length) {
+    secao(r.sec.servicos)
+    if (r.servico.padrao.length) campos(r.servico.padrao)
+    if (r.servico.adicionais.length) { subtitulo(r.sec.adicionais); campos(r.servico.adicionais) }
+    if (r.operacoes.length) { subtitulo(r.sec.operacoes); operacoesWord(r.operacoes) }
+  }
+  if (r.itensServ.length) { secao(r.sec.detServicos); itensWord(r.itensServ) }
+  if (r.parecerServ.length) { secao(r.sec.parecerServicos); r.parecerServ.forEach(texto) }
   if (r.conclusao.length) { secao(r.sec.conclusao); r.conclusao.forEach(texto) }
 
   const doc = new d.Document({

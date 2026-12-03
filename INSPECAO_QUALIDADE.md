@@ -282,7 +282,34 @@ Nas telas de trabalho (lista de inspeções, editor) o nome continua, para o ope
   O título do diálogo de envio e as grades na tela seguem com o nome (tela). Compilado e republicado em
   `Publicar\MWInspecaoQualidade\` (self-contained 171 MB).
 
+## Parte 12 (03/12/2026): aba "Serviços na tela" e impressão por parte
+
+- **Duas abas na inspeção:** Recebimento (o que existia) e **Serviços na tela** (`NOME_ABA_SERVICOS` em
+  `modelo.js`, trocar o nome só ali). Mesmo molde: campos (`CAMPOS_SERVICO` + outros campos com Imprimir),
+  **Corte e emenda** (componente `Operacoes` no `Editor.jsx`: corte diminui, emenda aumenta; `medidaFinal`
+  calcula; números no padrão BR via `numeroBR`), detalhamento com pré-títulos fixos
+  (`TITULOS_SERVICOS_PADRAO` / `_SUGERIDOS`, não usa o cadastro de Tipos) e fotos, parecer.
+- **Banco** (migration `20261203120000_inspecao_servicos_na_tela.sql`, aplicada): `inspecao_detalhamentos.aba`
+  (`recebimento` | `servicos`, padrão recebimento: existentes não mudam) e `inspecoes.servicos` jsonb
+  (`{ campos, operacoes: [{tipo, dimensao, unidade, antes, variacao, obs}], parecer }`). Inspeção nova nasce
+  com os 6 itens de serviço (vazios não saem); antigas usam "Adicionar item → Todos os padrão que faltam".
+- A lista de itens fica recebimento primeiro, serviços depois (`carregar`); cada aba edita só os seus
+  (`mudarDetsDaAba`). Modelo por cliente (`trocarItens`) só mexe no recebimento.
+- **Impressão:** seletor Imprimir (Completa / Recebimento / Serviços) no PDF, PDF interno e Word
+  (`preparar(..., parte)`); arquivo com sufixo `_RECEBIMENTO` / `_SERVICOS`. Serviços: tipo "Relatório de
+  Serviços", título "RELATÓRIO DE SERVIÇOS NA TELA", dados gerais + serviços. Completa: serviços depois do
+  detalhamento do recebimento e antes da conclusão. Sem serviços, a completa sai igual a antes. E-mail e
+  Histórico usam a completa. Resumo ganhou bloco de serviços; comparador compara serviços e itens por aba.
+- **Desktop:** diferença só do Radar (como checklist/resumo). O Exportar `.zip` leva só o recebimento; o
+  desktop não precisa mudar enquanto não for usado para serviços.
+- Teste 03/12/2026 (usuário demo, Playwright): criar → aba Serviços → corte 25,5 − 1,2 = 24,3 → emenda
+  começa em 24,3 + 0,8 = 25,1 → item e parecer → salvo; prints 1920/1366/390 sem rolagem lateral; PDF nas 3
+  partes, Word e Resumo; voltar à aba Recebimento, à lista, reabrir (dados persistidos), voltar do navegador;
+  sem erros no console. Inspeção de teste apagada.
+
 ## Falta
+
+- [ ] Serviços na tela: escolher a parte também no e-mail e no Histórico (hoje sempre a completa), se precisar
 
 - [ ] Rodar `Publicar\MWInspecaoQualidade\Atualizar.cmd` (`.exe` de 171 MB já pronto, Partes 7 e 11) - deploy na rede, pelo usuário
 - [ ] Definir a data da virada (desktop só leitura)

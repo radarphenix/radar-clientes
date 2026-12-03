@@ -1,7 +1,7 @@
 // Acesso a dados da Inspeção de Qualidade (Supabase + funções inspecao-*).
 // Equivale ao InspecaoRepositorio.cs do desktop: pasta -> tabelas, .editando -> colunas editando_*.
 import { supabase, supabaseUrl, supabaseAnonKey } from '../supabaseClient'
-import { TITULOS_PADRAO, colunasDeBusca, completarFabricanteSaida, novaInspecao } from './modelo'
+import { ABA_RECEBIMENTO, ABA_SERVICOS, TITULOS_PADRAO, TITULOS_SERVICOS_PADRAO, abaDe, colunasDeBusca, completarFabricanteSaida, novaInspecao } from './modelo'
 
 export { supabase }
 const FUNCOES = `${supabaseUrl}/functions/v1`
@@ -20,7 +20,7 @@ export async function papelAtual() {
 // ------------------------------------------------------------------ lista
 export async function listar() {
   const { data, error } = await supabase.from('inspecoes')
-    .select('id, numero, cliente, cd_cliente, nota_fiscal, produto, dados_gerais, data_inspecao, finalizado, revisao, enviado_email_em, editando_por, editando_nome, editando_ate, alterado_em')
+    .select('id, numero, cliente, cd_cliente, nota_fiscal, produto, dados_gerais, servicos, data_inspecao, finalizado, revisao, enviado_email_em, editando_por, editando_nome, editando_ate, alterado_em')
     .is('excluido_em', null).order('numero', { ascending: false })
   falhou(error)
   return data
@@ -46,7 +46,11 @@ export async function criar(nomeUsuario) {
     if (error?.code === '23505') continue
     falhou(error)
     const { error: e2 } = await supabase.from('inspecao_detalhamentos')
-      .insert(titulosPadrao.map((titulo, ordem) => ({ inspecao_id: data.id, titulo, ordem })))
+      .insert([
+        ...titulosPadrao.map((titulo, ordem) => ({ inspecao_id: data.id, titulo, ordem, aba: ABA_RECEBIMENTO })),
+        // aba Serviços na tela: nasce com os pré-títulos dela (vazios não saem no relatório)
+        ...TITULOS_SERVICOS_PADRAO.map((titulo, k) => ({ inspecao_id: data.id, titulo, ordem: titulosPadrao.length + k, aba: ABA_SERVICOS })),
+      ])
     falhou(e2)
     return data
   }
@@ -62,7 +66,9 @@ export async function carregar(id) {
   falhou(ins.error); falhou(dets.error); falhou(fotos.error)
   const porDet = {}
   for (const f of fotos.data) (porDet[f.detalhamento_id] ||= []).push(f)
-  return { ins: ins.data, dets: dets.data, fotos: porDet }
+  // recebimento primeiro, serviços depois (a ordem gravada é a posição na lista)
+  const lista = [...dets.data.filter((d) => abaDe(d) === ABA_RECEBIMENTO), ...dets.data.filter((d) => abaDe(d) === ABA_SERVICOS)]
+  return { ins: ins.data, dets: lista, fotos: porDet }
 }
 
 // ------------------------------------------------------------------ gravação
@@ -75,14 +81,14 @@ export async function salvar(ins, dets, alterou) {
   const campos = {
     titulo: ins.titulo, dados_gerais: ins.dados_gerais, informacoes_tecnicas: ins.informacoes_tecnicas,
     informacoes_tecnicas_saida: saida, conclusao: ins.conclusao, elaborado_por: ins.elaborado_por,
-    aprovado_por: ins.aprovado_por, setor: ins.setor, revisao, ...colunasDeBusca(ins),
+    aprovado_por: ins.aprovado_por, setor: ins.setor, servicos: ins.servicos || {}, revisao, ...colunasDeBusca(ins),
     alterado_em: new Date().toISOString(), alterado_por: user?.id,
   }
   // itens ANTES da inspeção: a gravação da inspeção avisa as telas abertas (ao vivo), e quem
   // relê nesse instante tem que encontrar os itens já gravados (senão via o texto antigo)
   if (dets) {
     const { error: e2 } = await supabase.from('inspecao_detalhamentos')
-      .upsert(dets.map((d, ordem) => ({ id: d.id, inspecao_id: ins.id, titulo: d.titulo, texto: d.texto, ordem })))
+      .upsert(dets.map((d, ordem) => ({ id: d.id, inspecao_id: ins.id, titulo: d.titulo, texto: d.texto, ordem, aba: abaDe(d) })))
     falhou(e2)
   }
   const { error } = await supabase.from('inspecoes').update(campos).eq('id', ins.id)
@@ -90,8 +96,8 @@ export async function salvar(ins, dets, alterou) {
   return { ...ins, ...campos }
 }
 
-export async function novoDetalhamento(inspecaoId, titulo, ordem) {
-  const { data, error } = await supabase.from('inspecao_detalhamentos').insert({ inspecao_id: inspecaoId, titulo, ordem }).select().single()
+export async function novoDetalhamento(inspecaoId, titulo, ordem, aba = ABA_RECEBIMENTO) {
+  const { data, error } = await supabase.from('inspecao_detalhamentos').insert({ inspecao_id: inspecaoId, titulo, ordem, aba }).select().single()
   falhou(error)
   return data
 }
@@ -325,10 +331,11 @@ export async function titulosDoCliente(codigo) {
   return { titulos: await titulosDetalhamentoPadrao(), modelo: false }
 }
 
-/** Troca os itens (todos vazios) de uma inspeção por outra lista. Devolve os itens novos. */
+/** Troca os itens (todos vazios) do recebimento por outra lista. Devolve os itens novos.
+ *  `antigos` são só os do recebimento: os da aba Serviços na tela não são tocados. */
 export async function trocarItens(inspecaoId, antigos, titulos) {
   const { data, error } = await supabase.from('inspecao_detalhamentos')
-    .insert(titulos.map((titulo, ordem) => ({ inspecao_id: inspecaoId, titulo, ordem }))).select()
+    .insert(titulos.map((titulo, ordem) => ({ inspecao_id: inspecaoId, titulo, ordem, aba: ABA_RECEBIMENTO }))).select()
   falhou(error)
   if (antigos.length) {
     const { error: e2 } = await supabase.from('inspecao_detalhamentos').delete().in('id', antigos.map((d) => d.id))

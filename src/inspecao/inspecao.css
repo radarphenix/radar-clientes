@@ -359,3 +359,31 @@
   .iq-marcador { height: min(46vh, 78vw); }
   .iq-marcar-fim { margin-left: 0; }
 }
+
+/* ---------------------------------------------------------------- abas Recebimento / Serviços na tela */
+.iq-abas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; padding: 4px; border-radius: 12px; background: #f1f5f9; }
+.iq-raiz .iq-abas button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 0 12px; border-radius: 9px; color: var(--iq-sec); font-size: 14px; font-weight: 800; }
+.iq-raiz .iq-abas button:hover { color: var(--iq-azul); }
+.iq-raiz .iq-abas button.ativo { background: #fff; color: var(--iq-azul); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.iq-abas em { font-style: normal; font-size: 11px; font-weight: 700; opacity: .75; }
+.iq-parte { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; height: 34px; border: 1px solid var(--iq-borda); border-radius: 9px; background: var(--iq-azul-claro); color: var(--iq-azul); font-size: 13px; font-weight: 700; flex: 0 0 auto; }
+.iq-raiz .iq-parte .iq-select { width: auto; height: 28px; padding: 0 6px; font-size: 13px; border: 0; background: transparent; box-shadow: none; }
+.iq-cartao-selos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.iq-cartao-servicos { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--iq-azul-claro); color: var(--iq-azul); font-size: 12px; font-weight: 800; }
+
+/* corte e emenda */
+.iq-operacoes { display: flex; flex-direction: column; gap: 10px; }
+.iq-operacao { border: 1px solid var(--iq-borda); border-left: 4px solid var(--iq-ambar); border-radius: 12px; padding: 10px 12px 12px; background: #fff; }
+.iq-operacao.emenda { border-left-color: var(--iq-verde); }
+.iq-operacao > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.iq-operacao-tipo { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--iq-ambar); }
+.iq-operacao-tipo.emenda { color: var(--iq-verde); }
+.iq-medida-final { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 9px; background: var(--iq-ambar-fundo); color: var(--iq-ambar); font-weight: 800; }
+.iq-medida-final.emenda { background: var(--iq-verde-fundo); color: var(--iq-verde); }
+.iq-operacoes-novas { display: flex; flex-wrap: wrap; gap: 8px; }
+.iq-erro-texto { color: var(--iq-vermelho); }
+@media (max-width: 640px) {
+  .iq-raiz .iq-abas button { font-size: 13px; padding: 0 6px; }
+  .iq-abas em { display: none; }
+  .iq-parte-rotulo { display: none; }
+}

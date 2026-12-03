@@ -51,6 +51,84 @@ export const TITULOS_SUGERIDOS = [
 
 export const FORNECEDOR_PHENIX = 'Phenix'
 
+// ------------------------------------------------------------------ aba "Serviços na tela" (só no Radar)
+/** Segunda aba da inspeção: serviços que a Phenix executou na tela (corte, emenda...). Mesmo molde do
+ *  recebimento: dados, itens com pré-títulos e fotos, parecer. Os itens ficam em inspecao_detalhamentos
+ *  com aba = 'servicos'; os dados, as operações e o parecer em inspecoes.servicos (jsonb). */
+export const NOME_ABA_SERVICOS = 'Serviços na tela'
+export const ABA_RECEBIMENTO = 'recebimento'
+export const ABA_SERVICOS = 'servicos'
+export const abaDe = (d) => (d?.aba === ABA_SERVICOS ? ABA_SERVICOS : ABA_RECEBIMENTO)
+export const daAba = (dets, aba) => (dets || []).filter((d) => abaDe(d) === aba)
+
+export const CAMPOS_SERVICO = ['Ordem de serviço', 'Data do serviço', 'Executado por', 'Local do serviço']
+
+export const TITULOS_SERVICOS_PADRAO = [
+  'Condição antes do serviço', 'Corte', 'Emenda', 'Acabamento', 'Medição final', 'Embalagem',
+]
+export const TITULOS_SERVICOS_SUGERIDOS = [
+  'Limpeza', 'Reparo / remendo', 'Costura', 'Termofixação', 'Identificação / etiqueta', 'Documentação',
+]
+
+/** Corte diminui a tela, emenda aumenta. */
+export const TIPOS_OPERACAO = {
+  corte: { nome: 'Corte', sinal: -1, variacao: 'Retirado' },
+  emenda: { nome: 'Emenda', sinal: 1, variacao: 'Acrescido' },
+}
+export const DIMENSOES = ['Comprimento', 'Largura']
+export const UNIDADES = ['m', 'cm', 'mm']
+
+export const novaOperacao = (tipo = 'corte', anterior) => ({
+  tipo, dimensao: anterior?.dimensao || 'Comprimento', unidade: anterior?.unidade || 'm',
+  // a próxima operação começa da medida final da anterior (mesma dimensão)
+  antes: anterior ? formatarMedida(medidaFinal(anterior)) : '', variacao: '', obs: '',
+})
+
+/** Número digitado no padrão brasileiro ("12,5" ou "1.250,5"); vazio ou inválido = null. */
+export function numeroBR(s) {
+  const t = String(s ?? '').trim().replace(/\s/g, '')
+  if (!t) return null
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) ? n : null
+}
+export const formatarMedida = (n) => (n == null ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: 3 }))
+
+/** Medida depois da operação: antes - retirado (corte) ou antes + acrescido (emenda). */
+export function medidaFinal(op) {
+  const a = numeroBR(op?.antes), v = numeroBR(op?.variacao)
+  if (a == null || v == null) return null
+  return Math.round((a + (TIPOS_OPERACAO[op.tipo]?.sinal ?? -1) * v) * 1000) / 1000
+}
+
+export const servicosVazios = () => ({ campos: CAMPOS_SERVICO.map((rotulo) => ({ rotulo, valor: '' })), operacoes: [], parecer: '' })
+
+/** Lê inspecoes.servicos completando o que faltar (inspeções antigas vêm com {}). */
+export function lerServicos(ins) {
+  const s = ins?.servicos || {}
+  const base = servicosVazios()
+  return {
+    campos: Array.isArray(s.campos) && s.campos.length ? s.campos : base.campos,
+    operacoes: Array.isArray(s.operacoes) ? s.operacoes : [],
+    parecer: s.parecer || '',
+  }
+}
+
+export const operacaoPreenchida = (op) => numeroBR(op?.antes) != null || numeroBR(op?.variacao) != null || (op?.obs || '').trim()
+
+/** Há algo dos serviços para imprimir? (campos, operações, itens com conteúdo ou parecer) */
+export function temServicos(ins, dets, fotos) {
+  const s = lerServicos(ins)
+  return preenchidos(s.campos).length > 0 || s.operacoes.some(operacaoPreenchida) || !!s.parecer.trim()
+    || detalhamentosParaImprimir(daAba(dets, ABA_SERVICOS), fotos || {}).length > 0
+}
+
+/** Partes da impressão. */
+export const PARTES_IMPRESSAO = [
+  { id: 'completa', nome: 'Completa' },
+  { id: 'recebimento', nome: 'Recebimento' },
+  { id: 'servicos', nome: NOME_ABA_SERVICOS },
+]
+
 const pad = (n) => String(n).padStart(2, '0')
 
 /** Número = data/hora da criação (aaaaMMdd-HHmmss), como no desktop. */
@@ -156,6 +234,10 @@ export function secoesRelatorio(ins) {
     adicionais: 'Informações adicionais',
     detalhamento: s ? 'DETALHAMENTO DO RECEBIMENTO' : 'DETALHAMENTO DA INSPEÇÃO',
     conclusao: 'CONCLUSÃO / PARECER',
+    servicos: 'SERVIÇOS NA TELA',
+    operacoes: 'Corte e emenda',
+    detServicos: 'DETALHAMENTO DOS SERVIÇOS',
+    parecerServicos: 'PARECER DOS SERVIÇOS',
   }
 }
 
@@ -183,8 +265,8 @@ export const colunasDeBusca = (ins) => ({
 /** Retrato só do conteúdo, para detectar alteração (Inspecao.Conteudo()). */
 export const conteudo = (ins, dets, fotos) => JSON.stringify({
   t: ins.titulo, d: ins.dados_gerais, i: ins.informacoes_tecnicas, s: ins.informacoes_tecnicas_saida,
-  c: ins.conclusao, e: ins.elaborado_por, a: ins.aprovado_por, st: ins.setor,
-  det: dets.map((d) => [d.titulo, d.texto, (fotos[d.id] || []).map((f) => [f.id, f.legenda, f.extras?.marcas || []])]),
+  c: ins.conclusao, e: ins.elaborado_por, a: ins.aprovado_por, st: ins.setor, sv: ins.servicos || {},
+  det: dets.map((d) => [abaDe(d), d.titulo, d.texto,(fotos[d.id] || []).map((f) => [f.id, f.legenda, f.extras?.marcas || []])]),
 })
 
 export const PAPEIS = { leitura: 'Leitura', inspetor: 'Inspetor', aprovador: 'Aprovador', admin: 'Administrador' }

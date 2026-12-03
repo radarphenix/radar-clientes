@@ -6,6 +6,7 @@
 import {
   CAMPOS_DADOS_GERAIS, CAMPOS_TECNICOS, CAMPOS_TECNICOS_SAIDA, MEDIDAS_INFORMADAS, MEDIDAS_AFERIDAS,
   preenchidos, valor, temSaida, caixaAlta, caixaFrase, detalhamentosParaImprimir, semNomeCliente,
+  ABA_RECEBIMENTO, ABA_SERVICOS, TIPOS_OPERACAO, daAba, lerServicos, medidaFinal, formatarMedida, operacaoPreenchida,
 } from './modelo'
 
 const AZUL_ESCURO = [0x12, 0x3f, 0x73]
@@ -141,9 +142,9 @@ function desenhar(jsPDF, ins, dets, fotos, k, quebrar) {
   if (outrosSai.length) { secao('EQUIPAMENTO E MATERIAL - SAÍDA (PHENIX)'); grade(outrosSai, 4) }
 
   // ---------------------------------------------------------------- detalhamento resumido
-  const itens = detalhamentosParaImprimir(dets, fotos)
-  if (itens.length) {
-    secao('DETALHAMENTO')
+  const resumirItens = (titulo, itens) => {
+    if (!itens.length) return
+    secao(titulo)
     for (const d of itens) {
       const nf = (fotos[d.id] || []).length
       fonte(8.5, true)
@@ -158,6 +159,33 @@ function desenhar(jsPDF, ins, dets, fotos, k, quebrar) {
       fonte(8.5); cor(TEXTO); pdf.text(mostra, PAG.esq + 0.3, y + lh(8.5) * 1.85)
       y += alt
     }
+  }
+  resumirItens('DETALHAMENTO', detalhamentosParaImprimir(daAba(dets, ABA_RECEBIMENTO), fotos))
+
+  // ---------------------------------------------------------------- aba Serviços na tela (se houver)
+  const sv = lerServicos(ins)
+  const camposServ = preenchidos(sv.campos)
+  const ops = sv.operacoes.filter(operacaoPreenchida)
+  if (camposServ.length || ops.length) {
+    secao('SERVIÇOS NA TELA')
+    if (camposServ.length) grade(camposServ, 4)
+    fonte(8.5)
+    for (const op of ops) {
+      const t = TIPOS_OPERACAO[op.tipo] || TIPOS_OPERACAO.corte
+      const fim = medidaFinal(op)
+      const l = `${t.nome} ${op.dimensao || ''}: ${op.antes || '?'} ${t.sinal < 0 ? '-' : '+'} ${op.variacao || '?'} = ${fim == null ? '?' : formatarMedida(fim)} ${op.unidade || ''}${(op.obs || '').trim() ? ` - ${op.obs.trim()}` : ''}`
+      const partes = pdf.splitTextToSize(l, UTIL - 0.3).slice(0, 2)
+      if (!garantir(partes.length * lh(8.5) + 0.05)) break
+      fonte(8.5); cor(TEXTO); pdf.text(partes, PAG.esq + 0.3, y + lh(8.5) * 0.85)
+      y += partes.length * lh(8.5) + 0.05
+    }
+  }
+  resumirItens('DETALHAMENTO DOS SERVIÇOS', detalhamentosParaImprimir(daAba(dets, ABA_SERVICOS), fotos))
+  if (sv.parecer.trim()) {
+    secao('PARECER DOS SERVIÇOS')
+    fonte(9)
+    const par = pdf.splitTextToSize(sv.parecer.trim(), UTIL).slice(0, 4)
+    if (garantir(par.length * lh(9) + 0.1)) { cor(TEXTO); pdf.text(par, PAG.esq, y + lh(9) * 0.85); y += par.length * lh(9) + 0.15 }
   }
 
   // ---------------------------------------------------------------- conclusão

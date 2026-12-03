@@ -5,7 +5,7 @@
 //  - exportar: .zip no formato do desktop (o programa importa de volta).
 import { supabase, enviarFoto, urlFoto, salvarMarcas } from './api'
 import { marcasDe, marcasParaDesktop, marcasDoDesktop } from './marcas'
-import { colunasDeBusca } from './modelo'
+import { ABA_RECEBIMENTO, colunasDeBusca, daAba } from './modelo'
 
 // Imprimir: marca do campo adicional (sem ela = não imprimir); campo padrão não leva
 const campos = (l) => (l || []).map((c) => {
@@ -118,12 +118,13 @@ export async function exportarZip(ins, dets, fotos, revisoes) {
     Detalhamentos: detsDe.map((d) => ({ Titulo: d.titulo, Texto: d.texto, Fotos: (d.fotos || []).map((f) => ({ Arquivo: `${f.id}.jpg`, Legenda: f.legenda || '', ...(marcasDe(f).length ? { Marcas: marcasParaDesktop(marcasDe(f)) } : {}) })) })),
     Conclusao: i.conclusao, ElaboradoPor: i.elaborado_por, AprovadoPor: i.aprovado_por, Setor: i.setor,
   })
-  const atual = dets.map((d) => ({ ...d, fotos: fotos[d.id] || [] }))
+  // o desktop não conhece a aba Serviços na tela: vai só o recebimento (os serviços ficam no Radar)
+  const atual = daAba(dets, ABA_RECEBIMENTO).map((d) => ({ ...d, fotos: fotos[d.id] || [] }))
   pasta.file('inspecao.json', JSON.stringify(paraDesktop(ins, atual), null, 2))
   const ids = new Set([...atual.flatMap((d) => d.fotos.map((f) => f.id)), ...revisoes.flatMap((r) => (r.retrato.detalhamentos || []).flatMap((d) => (d.fotos || []).map((f) => f.id)))])
   for (const id of ids) {
     try { pasta.file(`fotos/${id}.jpg`, await (await fetch(await urlFoto(id))).blob()) } catch { /* foto indisponível */ }
   }
-  for (const r of revisoes) pasta.file(`historico/rev${String(r.revisao).padStart(2, '0')}.json`, JSON.stringify(paraDesktop(r.retrato, r.retrato.detalhamentos || []), null, 2))
+  for (const r of revisoes) pasta.file(`historico/rev${String(r.revisao).padStart(2, '0')}.json`, JSON.stringify(paraDesktop(r.retrato, daAba(r.retrato.detalhamentos || [], ABA_RECEBIMENTO)), null, 2))
   return zip.generateAsync({ type: 'blob' })
 }

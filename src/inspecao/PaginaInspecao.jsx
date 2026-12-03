@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ClipboardCheck, ClipboardList, Plus, Search, Lock, Camera, Factory, Mail, FolderInput, ListPlus, Trash2, RotateCcw, MoreHorizontal, ListChecks, Clock } from 'lucide-react'
+import { ClipboardCheck, ClipboardList, Plus, Search, Lock, Camera, Factory, Mail, FolderInput, ListPlus, Trash2, RotateCcw, MoreHorizontal, ListChecks, Clock, Wrench } from 'lucide-react'
 import './inspecao.css'
 import { supabase, listar, criar, papelAtual, listarLixeira, restaurar, titulosDetalhamentoPadrao, problemaDrive } from './api'
 import { pode, valor } from './modelo'
@@ -272,7 +272,10 @@ export default function PaginaInspecao({ nome, irParaLista = 0, abrirId = null, 
                   <span className="iq-cartao-info">
                     {[i.cd_cliente && `Cód. ${i.cd_cliente}`, i.nota_fiscal && `NF ${i.nota_fiscal}`, i.produto].filter(Boolean).join(' · ') || 'Sem nota fiscal e produto'}
                   </span>
-                  <span className="iq-cartao-lote">Lote {lote || '—'}</span>
+                  <span className="iq-cartao-selos">
+                    <span className="iq-cartao-lote">Lote {lote || '—'}</span>
+                    {(i.servicos?.operacoes?.length > 0 || (i.servicos?.parecer || '').trim()) && <span className="iq-cartao-servicos"><Wrench size={12} aria-hidden="true" /> Serviços</span>}
+                  </span>
                   {parada > 0 && <span className="iq-cartao-parada"><Clock size={13} aria-hidden="true" /> {textoParada(parada)} sem alteração</span>}
                   <span className="iq-cartao-meta">
                     Nº {i.numero}{i.data_inspecao ? ` · inspecionada em ${i.data_inspecao}` : ''}

@@ -5,7 +5,7 @@ import {
   ListPlus, Loader2, GripVertical, SpellCheck, Circle, ArrowUpRight, Square, Undo2, Eraser,
 } from 'lucide-react'
 import * as api from './api'
-import { TITULOS_PADRAO, TITULOS_SUGERIDOS } from './modelo'
+import { ABA_RECEBIMENTO, ABA_SERVICOS, TITULOS_PADRAO, TITULOS_SUGERIDOS } from './modelo'
 import { AZUL_PHENIX, CORES, formaSvg, marcaValida, marcasDe } from './marcas'
 
 /** Título comparável: "Lateral Esquerda" = "lateral esquerda" = "Lateral esquerda ". */
@@ -267,12 +267,14 @@ function CartaoItem({ det, n, total, fotosDet, aberto, alternar, leitura, mudar,
   )
 }
 
-export default function Detalhamentos({ ins, dets, fotos, leitura, mudarDets, setFotos, setErro, corrigir }) {
+/** `dets` = só os itens desta aba (recebimento ou serviços); `titulosFixos` = { padrao, outros } troca os
+ *  pré-títulos do cadastro pelos da aba (Serviços na tela usa a lista própria). */
+export default function Detalhamentos({ ins, dets, fotos, leitura, mudarDets, setFotos, setErro, corrigir, aba = ABA_RECEBIMENTO, titulosFixos }) {
   // pré-títulos do cadastro (Tipos de detalhamento); sem cadastro, a lista fixa igual à do desktop
   const [tipos, setTipos] = useState(null)
-  useEffect(() => { api.listarTipos().then((t) => setTipos(t.filter((x) => x.ativo))).catch(() => setTipos([])) }, [])
-  const titulosPadrao = tipos?.length ? tipos.filter((t) => t.padrao).map((t) => t.nome) : TITULOS_PADRAO
-  const titulosOutros = tipos?.length ? tipos.filter((t) => !t.padrao).map((t) => t.nome) : TITULOS_SUGERIDOS
+  useEffect(() => { if (!titulosFixos) api.listarTipos().then((t) => setTipos(t.filter((x) => x.ativo))).catch(() => setTipos([])) }, [titulosFixos])
+  const titulosPadrao = titulosFixos ? titulosFixos.padrao : tipos?.length ? tipos.filter((t) => t.padrao).map((t) => t.nome) : TITULOS_PADRAO
+  const titulosOutros = titulosFixos ? titulosFixos.outros : tipos?.length ? tipos.filter((t) => !t.padrao).map((t) => t.nome) : TITULOS_SUGERIDOS
   // começam abertos os itens com conteúdo; os vazios ficam recolhidos
   const [abertos, setAbertos] = useState(() => new Set(dets.filter((d) => (d.texto || '').trim() || (fotos[d.id] || []).length).map((d) => d.id)))
   const [menu, setMenu] = useState(false)
@@ -308,7 +310,7 @@ export default function Detalhamentos({ ins, dets, fotos, leitura, mudarDets, se
     try {
       const criados = []
       const ja = new Set(dets.map((d) => chaveTitulo(d.titulo)))
-      for (const [k, t] of titulos.filter((x) => !ja.has(chaveTitulo(x))).entries()) criados.push(await api.novoDetalhamento(ins.id, t, dets.length + k))
+      for (const [k, t] of titulos.filter((x) => !ja.has(chaveTitulo(x))).entries()) criados.push(await api.novoDetalhamento(ins.id, t, dets.length + k, aba))
       if (!criados.length) return
       mudarDets([...dets, ...criados])
       setAbertos((s) => new Set([...s, ...criados.map((c) => c.id)]))
@@ -411,7 +413,9 @@ export default function Detalhamentos({ ins, dets, fotos, leitura, mudarDets, se
             moverFoto={(de, para) => moverFoto(d.id, de, para)} removerFoto={(f) => removerFoto(d.id, f)} />
         </div>
       ))}
-      {!dets.length && <p className="iq-vazio">Nenhum item. Adicione os itens que vai inspecionar.</p>}
+      {!dets.length && <p className="iq-vazio">{aba === ABA_SERVICOS
+        ? <>Nenhum item de serviço. Use <b>Adicionar item → Todos os padrão que faltam</b> para começar pelos pré-títulos.</>
+        : 'Nenhum item. Adicione os itens que vai inspecionar.'}</p>}
 
       <div className="iq-itens-rodape">
         {vaziosFechados > 1 && (

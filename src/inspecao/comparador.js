@@ -21,9 +21,29 @@ export function comparar(antes, depois) {
   campos(r, 'Dados gerais', antes.dados_gerais, depois.dados_gerais)
   campos(r, 'Inf. técnicas', antes.informacoes_tecnicas, depois.informacoes_tecnicas)
   campos(r, 'Inf. técnicas saída', antes.informacoes_tecnicas_saida, depois.informacoes_tecnicas_saida)
-  const da = antes.detalhamentos || [], dd = depois.detalhamentos || []
+  // aba Serviços na tela (só no Radar): dados, corte/emenda e parecer
+  const sa = antes.servicos || {}, sd = depois.servicos || {}
+  campos(r, 'Serviços', sa.campos || [], sd.campos || [])
+  const op = (o) => (o ? `${o.tipo === 'emenda' ? 'Emenda' : 'Corte'} ${o.dimensao || ''}: ${o.antes || '?'} ${o.tipo === 'emenda' ? '+' : '-'} ${o.variacao || '?'} ${o.unidade || ''}${(o.obs || '').trim() ? ` (${o.obs.trim()})` : ''}` : '')
+  const oa = sa.operacoes || [], od = sd.operacoes || []
+  for (let i = 0; i < Math.max(oa.length, od.length); i++) {
+    if (op(oa[i]) !== op(od[i])) r.push({ item: `Serviços - operação ${i + 1}`, antes: oa[i] ? op(oa[i]) : '(não existia)', depois: od[i] ? op(od[i]) : '(removida)' })
+  }
+  texto('Serviços - parecer', sa.parecer, sd.parecer)
+  // itens comparados dentro de cada aba (a posição de um item de serviço não muda por causa do recebimento)
+  const daAba = (l, s) => l.filter((x) => (x.aba === 'servicos') === s)
+  detalhes(r, texto, daAba(antes.detalhamentos || [], false), daAba(depois.detalhamentos || [], false), 'Detalhamento')
+  detalhes(r, texto, daAba(antes.detalhamentos || [], true), daAba(depois.detalhamentos || [], true), 'Serviços - item')
+  texto('Conclusão', antes.conclusao, depois.conclusao)
+  texto('Elaborado por', antes.elaborado_por, depois.elaborado_por)
+  texto('Aprovado por', antes.aprovado_por, depois.aprovado_por)
+  texto('Setor', antes.setor, depois.setor)
+  return r
+}
+
+function detalhes(r, texto, da, dd, nome) {
   for (let i = 0; i < Math.max(da.length, dd.length); i++) {
-    const a = da[i], d = dd[i], item = `Detalhamento ${i + 1}`
+    const a = da[i], d = dd[i], item = `${nome} ${i + 1}`
     if (!a) { r.push({ item, antes: '(não existia)', depois: resumo(d) }); continue }
     if (!d) { r.push({ item, antes: resumo(a), depois: '(removido)' }); continue }
     texto(`${item} - título`, a.titulo, d.titulo)
@@ -38,9 +58,4 @@ export function comparar(antes, depois) {
       if (ma !== md) r.push({ item: `${item} - fotos`, antes: 'marcações anteriores', depois: 'marcações alteradas' })
     }
   }
-  texto('Conclusão', antes.conclusao, depois.conclusao)
-  texto('Elaborado por', antes.elaborado_por, depois.elaborado_por)
-  texto('Aprovado por', antes.aprovado_por, depois.aprovado_por)
-  texto('Setor', antes.setor, depois.setor)
-  return r
 }

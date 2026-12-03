@@ -1411,6 +1411,17 @@ O servidor confere as mesmas permissoes: esconder o menu nao e a unica protecao.
 - **Inspecao aberta:** cabecalho com cliente, numero, revisao e situacao; atalhos para as secoes
   (Identificacao, Tecnicas, Saida, Detalhamento, Conclusao), que no computador acompanham a rolagem.
   "Inspecoes" (seta no topo) volta para a lista.
+- **Abas Recebimento / Servicos na tela:** a inspecao tem duas abas. **Recebimento** e o que ja existia.
+  **Servicos na tela** registra o que a Phenix fez na tela: dados do servico (ordem de servico, data,
+  executado por, local, outros campos), **Corte e emenda** (botoes "Corte (diminui)" e "Emenda
+  (aumenta)": informe dimensao, unidade, medida antes e quanto saiu/entrou; a medida final e calculada e
+  a operacao seguinte ja comeca da final da anterior), detalhamento com pre-titulos proprios (Condicao
+  antes do servico, Corte, Emenda, Acabamento, Medicao final, Embalagem) e fotos, e o parecer dos
+  servicos. Assinaturas continuam na aba Recebimento. Cartao da lista mostra o selo "Servicos".
+- **Imprimir (Completa / Recebimento / Servicos na tela):** seletor ao lado dos botoes PDF, PDF interno
+  e Word. Completa = recebimento + servicos; Servicos sai como "Relatorio de Servicos" com a
+  identificacao, o quadro de corte e emenda, os itens e o parecer. E-mail e Historico usam a completa.
+  O Exportar para o programa desktop leva so o recebimento.
 - **Tecnicas (recebimento):** as medidas ficam em dois grupos - **Medidas informadas** (o que veio do
   cliente, da etiqueta ou da nota) e **Medidas aferidas (Phenix)** (o que foi medido aqui). Os dois
   grupos tem CFM, Espessura, Gramatura, Largura, Comprimento e Largura da emenda. A saida tem so as
