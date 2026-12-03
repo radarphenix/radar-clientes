@@ -10,7 +10,7 @@ import { recarregarPorVersaoAntiga } from '../atualizacaoApp'
 import {
   CAMPOS_DADOS_GERAIS, CAMPOS_TECNICOS, CAMPOS_TECNICOS_SAIDA, GRUPOS_TEC, GRUPOS_TEC_SAIDA, completarFabricanteSaida, conteudo, pode, temSaida, FORNECEDOR_PHENIX,
   ABA_RECEBIMENTO, ABA_SERVICOS, NOME_ABA_SERVICOS, CAMPOS_SERVICO, TITULOS_SERVICOS_PADRAO, TITULOS_SERVICOS_SUGERIDOS, TIPOS_OPERACAO, DIMENSOES, UNIDADES,
-  PARTES_IMPRESSAO, daAba, lerServicos, medidaFinal, formatarMedida, novaOperacao, numeroBR, temServicos,
+  PARTES_IMPRESSAO, MEDIDAS_INFORMADAS, MEDIDAS_AFERIDAS, daAba, lerServicos, medidaFinal, formatarMedida, novaOperacao, numeroBR, temServicos,
 } from './modelo'
 import Detalhamentos from './Detalhamentos.jsx'
 import { JanelaCorrecao, JanelaEmail, JanelaHistorico } from './Janelas.jsx'
@@ -62,7 +62,14 @@ const GRUPOS_IDENT = [
   ['Inspeção', ['Local', 'Inspetor']],
 ]
 const LARGO = new Set(['Cliente', 'Produto', 'Norma / Especificação', 'Composição'])
-const DATAS = new Set(['Data de entrada', 'Data da inspeção'])
+const DATAS = new Set(['Data de entrada', 'Data da inspeção', 'Data do serviço'])
+// teclado numérico no celular (sem bloquear letras: NF/pedido/OS às vezes têm série ou prefixo)
+const NUMERICOS = new Set(['Nota fiscal', 'Pedido', 'Código cliente', 'Código do produto', 'Ordem de serviço'])
+const DECIMAIS = new Set(['Metragem 1', 'Metragem 2', 'Metragem 3', ...MEDIDAS_INFORMADAS, ...MEDIDAS_AFERIDAS])
+const modoTeclado = (r) => (DECIMAIS.has(r) ? 'decimal' : NUMERICOS.has(r) ? 'numeric' : undefined)
+// medida da operação: só algarismos, vírgula e ponto; ao sair do campo, padroniza (12,5 -> 12,50)
+const soNumero = (t) => t.replace(/[^0-9.,]/g, '')
+const padronizar = (t) => { const n = numeroBR(t); return n == null ? t : formatarMedida(n) }
 
 // datas guardadas como dd/mm/aaaa (igual ao desktop); na tela, o calendário do navegador
 const paraIso = (br) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }
@@ -92,7 +99,7 @@ function Campos({ grupos, padrao, lista, mudar, leitura, aoEscolherCliente }) {
                   : r === 'Cliente' && padrao.includes('Código cliente')
                     ? <CampoCliente valor={valorDe(r)} leitura={leitura} mudar={(v) => setPadrao(r, v)}
                         escolher={(c) => { mudar(lista.map((x) => (x.rotulo === 'Cliente' ? { ...x, valor: c.cliente } : x.rotulo === 'Código cliente' ? { ...x, valor: c.codigo_cliente } : x))); aoEscolherCliente?.(c) }} />
-                    : <input value={valorDe(r)} readOnly={leitura} onChange={(e) => setPadrao(r, e.target.value)} />}
+                    : <input value={valorDe(r)} inputMode={modoTeclado(r)} readOnly={leitura} onChange={(e) => setPadrao(r, e.target.value)} />}
               </label>
             ))}
           </div>
@@ -128,7 +135,7 @@ const TITULOS_SERVICOS = { padrao: TITULOS_SERVICOS_PADRAO, outros: TITULOS_SERV
 
 /** Corte (diminui a tela) e emenda (aumenta): medida antes, quanto saiu/entrou e a final calculada. */
 function Operacoes({ lista, mudar, leitura }) {
-  const set = (i, campos) => mudar(lista.map((op, j) => (j === i ? { ...op, ...campos } : op)))
+  const set = (i, campos) => mudar((l) => l.map((op, j) => (j === i ? { ...op, ...campos } : op)))
   const incluir = (tipo) => {
     // começa da medida final da última operação da mesma dimensão (a tela já foi cortada/emendada)
     const ant = [...lista].reverse().find((op) => medidaFinal(op) != null)
@@ -163,10 +170,10 @@ function Operacoes({ lista, mudar, leitura }) {
                 </select>
               </label>
               <label className="iq-campo"><span>Medida antes</span>
-                <input inputMode="decimal" value={op.antes} readOnly={leitura} placeholder="0,00" onChange={(e) => set(i, { antes: e.target.value })} />
+                <input inputMode="decimal" value={op.antes} readOnly={leitura} placeholder="0,00" onChange={(e) => set(i, { antes: soNumero(e.target.value) })} onBlur={(e) => set(i, { antes: padronizar(e.target.value) })} />
               </label>
               <label className="iq-campo"><span>{t.variacao}</span>
-                <input inputMode="decimal" value={op.variacao} readOnly={leitura} placeholder="0,00" onChange={(e) => set(i, { variacao: e.target.value })} />
+                <input inputMode="decimal" value={op.variacao} readOnly={leitura} placeholder="0,00" onChange={(e) => set(i, { variacao: soNumero(e.target.value) })} onBlur={(e) => set(i, { variacao: padronizar(e.target.value) })} />
               </label>
               <div className="iq-campo"><span>Medida final</span>
                 <output className={`iq-medida-final ${op.tipo}`}>{fim != null ? `${formatarMedida(fim)} ${op.unidade}` : '—'}</output>
@@ -335,7 +342,8 @@ export default function Editor({ id, papel, nome, voltar }) {
     setDets((atual) => (qual === ABA_RECEBIMENTO ? [...novos, ...daAba(atual, ABA_SERVICOS)] : [...daAba(atual, ABA_RECEBIMENTO), ...novos]))
     marcar()
   }
-  const mudarServicos = (campos) => { setIns((i) => ({ ...i, servicos: { ...lerServicos(i), ...campos } })); marcar() }
+  // campos: objeto ou função (servicos atuais) => objeto - a função evita perder digitação de eventos seguidos (blur + change)
+  const mudarServicos = (campos) => { setIns((i) => { const sv = lerServicos(i); return { ...i, servicos: { ...sv, ...(typeof campos === 'function' ? campos(sv) : campos) } } }); marcar() }
 
   // Cliente escolhido no cadastro: itens do modelo dele (sem modelo, o padrão geral). Só troca se
   // nenhum item tem descrição ou foto - o que já foi registrado nunca é apagado.
@@ -454,7 +462,7 @@ export default function Editor({ id, papel, nome, voltar }) {
         {erro && <div className="iq-alerta" onClick={() => setErro('')}>{erro}</div>}
         {aviso && <div className="iq-aviso ok" onClick={() => setAviso('')}><ListChecks size={16} /> {aviso}</div>}
         <div className="iq-acoes-cabecalho">
-          <label className="iq-parte" title="O que sai no PDF, no PDF interno e no Word">
+          <label className="iq-parte" title="O que sai no PDF, no PDF interno, no Word e no e-mail">
             <Printer size={15} aria-hidden="true" />
             <span className="iq-parte-rotulo">Imprimir</span>
             <select className="iq-select" value={parte} onChange={(e) => setParte(e.target.value)} aria-label="Parte a imprimir">
@@ -505,7 +513,7 @@ export default function Editor({ id, papel, nome, voltar }) {
             <Campos grupos={GRUPOS_SERVICO} padrao={CAMPOS_SERVICO} lista={sv.campos} leitura={leitura} mudar={(v) => mudarServicos({ campos: v })} />
           </Secao>
           <Secao id="iq-oper" icone={Scissors} titulo="Corte e emenda" descricao="Corte diminui a tela; emenda aumenta. A medida final é calculada.">
-            <Operacoes lista={sv.operacoes} leitura={leitura} mudar={(v) => mudarServicos({ operacoes: v })} />
+            <Operacoes lista={sv.operacoes} leitura={leitura} mudar={(f) => mudarServicos((sv) => ({ operacoes: typeof f === 'function' ? f(sv.operacoes) : f }))} />
           </Secao>
           <Secao id="iq-servdet" icone={ListChecks} titulo="Detalhamento dos serviços"
             descricao={`${servComConteudo} de ${detsServ.length} itens com descrição ou foto. Itens vazios não saem no relatório.`}>
@@ -578,8 +586,8 @@ export default function Editor({ id, papel, nome, voltar }) {
       </Secao>
       </>}
 
-      {janela === 'email' && <JanelaEmail itens={[{ ins, dets, fotos }]} fechar={() => setJanela(null)} aoEnviar={() => recarregar()} />}
-      {janela === 'historico' && <JanelaHistorico ins={ins} fechar={() => setJanela(null)} />}
+      {janela === 'email' && <JanelaEmail itens={[{ ins, dets, fotos }]} parteInicial={parte} fechar={() => setJanela(null)} aoEnviar={() => recarregar()} />}
+      {janela === 'historico' && <JanelaHistorico ins={ins} parteInicial={parte} fechar={() => setJanela(null)} />}
       {janela?.corrigir && <JanelaCorrecao campo={janela.corrigir.campo} texto={janela.corrigir.texto} usar={janela.corrigir.usar} fechar={() => setJanela(null)} />}
 
       <div className="iq-barra">

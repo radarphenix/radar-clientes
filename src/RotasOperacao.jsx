@@ -202,7 +202,7 @@ function RotasOperacao({
                       abrirAcompanhamento(buscarCliente(clienteAtual))
                     }
                   >
-                    Acompanhamento
+                    Ficha
                   </button>
 
                   <button

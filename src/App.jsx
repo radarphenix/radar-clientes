@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase, supabaseUrl } from "./supabaseClient";
 import "./app-global.css";
@@ -17,7 +17,6 @@ import "./modal-cidade.css";
 import Rotas from "./Rotas.jsx";
 import RotasPesquisa from "./RotasPesquisa.jsx";
 import PromocaoVestePhenix from "./PromocaoVestePhenix.jsx";
-import HistoricoCliente from "./HistoricoCliente.jsx";
 import AcompanhamentosCliente from "./AcompanhamentosCliente.jsx";
 import { aquecerAcompanhamentosCigam } from "./lib/cigamAcompanhamentos.js";
 import ImpressaoPesquisaRotas from "./ImpressaoPesquisaRotas.jsx";
@@ -107,7 +106,6 @@ const TELAS_PERSISTIDAS = new Set([
   "admin",
   "promocaoVestePhenix",
   "pesquisaRotas",
-  "historicoCliente",
   "acompanhamentosCliente",
   "comissoes",
   "clientesEmPauta",
@@ -595,17 +593,7 @@ function App() {
   const [filtrosPesquisaRotas, setFiltrosPesquisaRotas] = useState(
     FILTROS_PESQUISA_ROTAS_INICIAIS,
   );
-  const [clienteHistorico, setClienteHistorico] = useState(null);
   const [clienteAcompanhamento, setClienteAcompanhamento] = useState(null);
-  const [amostrasHistoricoCliente, setAmostrasHistoricoCliente] = useState(
-    [],
-  );
-  const [carregandoAmostrasHistorico, setCarregandoAmostrasHistorico] =
-    useState(false);
-  // Inspeções de qualidade do cliente no histórico: só para quem tem inspecao.ver
-  const [inspecoesHistoricoCliente, setInspecoesHistoricoCliente] = useState(
-    [],
-  );
   const [inspecaoParaAbrir, setInspecaoParaAbrir] = useState(null);
   // Máquinas e medidas: cliente vindo do botão na ficha; contador do menu volta para a pesquisa
   const [clienteMaquinas, setClienteMaquinas] = useState(null);
@@ -2185,14 +2173,8 @@ function App() {
   }
 
   function abrirAcompanhamento(item) {
-    const codigo = String(item?.codigo_cliente || "").padStart(6, "0");
-
-    if (!codigo || codigo === "000000") {
-      alert("Cliente sem código para acompanhamento.");
-      return;
-    }
-
-    // Lista os acompanhamentos do CIGAM dentro do Radar (função cigam-acompanhamentos).
+    // Ficha do cliente: abas do ERP (função cigam-acompanhamentos) + Histórico do Radar.
+    // Cliente sem código abre só no Histórico.
     setClienteAcompanhamento(item);
     setTelaAtual("acompanhamentosCliente");
   }
@@ -2690,53 +2672,11 @@ function App() {
     );
   }, [rotas, clientes, usuariosPerfis]);
 
-  const eventosHistoricoCliente = useMemo(() => {
-    if (!clienteHistorico) return [];
-
-    const eventosVisitas = linhasPesquisaRotas
-      .filter((linha) => linha.cliente_id === clienteHistorico.id)
-      .map((linha) => {
-        const tipo =
-          linha.status === "CANCELADO"
-            ? "cancelamento"
-            : linha.status === "VISITADO"
-              ? "visita"
-              : "pendente";
-
-        return {
-          chave: `visita-${linha.id}`,
-          tipo,
-          data: linha.data_prevista_visita || linha.created_at,
-          rotaNome: linha.rota?.nome || "Rota sem nome",
-          responsavelNome: linha.rota?.responsavel_nome || "",
-          horario: linha.horario_previsto_visita || "",
-          motivoCancelamento: linha.motivo_cancelamento || "",
-        };
-      });
-
-    const eventosAmostras = permiteMenuAmostrasGrupoAtual
-      ? amostrasHistoricoCliente.map((amostra) => ({
-          chave: `amostra-${amostra.id}`,
-          tipo: "amostra",
-          data: amostra.updated_at || amostra.created_at,
-          produto: amostra.descricao_produto || amostra.cd_produto || "",
-          maquina: amostra.maquina || "",
-          fornecedor: amostra.fornecedor_concorrente || "",
-          origemAmostra: obterOrigemAmostra(amostra),
-        }))
-      : [];
-
-    return [...eventosVisitas, ...eventosAmostras].sort((a, b) => {
-      const dataA = a.data ? new Date(a.data).getTime() : 0;
-      const dataB = b.data ? new Date(b.data).getTime() : 0;
-      return dataB - dataA;
-    });
-  }, [
-    clienteHistorico,
-    linhasPesquisaRotas,
-    amostrasHistoricoCliente,
-    permiteMenuAmostrasGrupoAtual,
-  ]);
+  // Nome do responsável da rota no Histórico da ficha do cliente.
+  const nomeUsuario = useCallback(
+    (id) => (usuariosPerfis || []).find((u) => u.user_id === id)?.nome || "",
+    [usuariosPerfis],
+  );
 
   async function atualizarCoordenadasPendentes() {
     if (perfil.tipo_perfil !== "admin") {
@@ -4984,57 +4924,11 @@ function App() {
     carregarAmostras(filtrosLimpos);
   }
 
-  async function carregarInspecoesHistorico(item) {
-    setInspecoesHistoricoCliente([]);
-    if (!pode("inspecao.ver") || !item.codigo_cliente) return;
-    const { data, error } = await supabase
-      .from("inspecoes")
-      .select("id, numero, data_inspecao, finalizado, revisao, produto, nota_fiscal, dados_gerais")
-      .is("excluido_em", null)
-      .eq("cd_cliente", String(item.codigo_cliente))
-      .order("numero", { ascending: false });
-    if (error) {
-      console.error("Falha ao carregar inspeções do histórico:", error);
-      return;
-    }
-    setInspecoesHistoricoCliente(data || []);
-  }
-
   function abrirInspecaoDoHistorico(id) {
     setInspecaoParaAbrir(id);
     setTelaAtual("inspecao");
   }
 
-  async function abrirHistoricoCliente(item) {
-    setClienteHistorico(item);
-    setTelaAtual("historicoCliente");
-    carregarInspecoesHistorico(item);
-
-    if (!permiteMenuAmostrasGrupoAtual) {
-      setAmostrasHistoricoCliente([]);
-      return;
-    }
-
-    setCarregandoAmostrasHistorico(true);
-
-    const { data, error } = await montarConsultaAmostras({
-      cliente: item.codigo_cliente || item.cliente || "",
-      produto: "",
-      fornecedor: "",
-      maquina: "",
-      tipo: "",
-    });
-
-    if (error) {
-      console.error("Falha ao carregar amostras do histórico:", error);
-      setAmostrasHistoricoCliente([]);
-      setCarregandoAmostrasHistorico(false);
-      return;
-    }
-
-    setAmostrasHistoricoCliente(data || []);
-    setCarregandoAmostrasHistorico(false);
-  }
 
   // Editar no fim da lista: o formulário fica no topo, então a tela sobe até ele (e foca o Nome);
   // ao salvar ou limpar, volta para o card do usuário editado.
@@ -6833,7 +6727,7 @@ function App() {
                             className="botao-acao"
                             onClick={() => abrirAcompanhamento(item)}
                           >
-                            Acomp.
+                            Ficha
                           </button>
 
                           {permiteMenuAmostrasGrupoAtual && (
@@ -6850,14 +6744,6 @@ function App() {
                               Amostras
                             </button>
                           )}
-
-                          <button
-                            type="button"
-                            className="botao-acao"
-                            onClick={() => abrirHistoricoCliente(item)}
-                          >
-                            Histórico
-                          </button>
 
                           {pode("clientes.maquinas") && pode("maquinas") && (
                             <button
@@ -7238,24 +7124,18 @@ function App() {
           />
         )}
 
-        {telaAtual === "historicoCliente" && clienteHistorico && (
-          <HistoricoCliente
-            cliente={clienteHistorico}
-            eventos={eventosHistoricoCliente}
-            permiteAmostras={permiteMenuAmostrasGrupoAtual}
-            carregandoAmostras={carregandoAmostrasHistorico}
-            inspecoes={pode("inspecao.ver") ? inspecoesHistoricoCliente : null}
-            abrirInspecao={abrirInspecaoDoHistorico}
-          />
-        )}
-
         {telaAtual === "acompanhamentosCliente" && clienteAcompanhamento && (
           <AcompanhamentosCliente
-            key={clienteAcompanhamento.codigo_cliente}
+            key={clienteAcompanhamento.id || clienteAcompanhamento.codigo_cliente}
             cliente={clienteAcompanhamento}
             podeVendas={pode("clientes.cigam_vendas")}
             podeVisao={pode("clientes.cigam_visao")}
             podeFinanceiro={pode("clientes.cigam_financeiro")}
+            podeAmostras={permiteMenuAmostrasGrupoAtual}
+            consultarAmostras={montarConsultaAmostras}
+            podeInspecao={pode("inspecao.ver")}
+            abrirInspecao={abrirInspecaoDoHistorico}
+            nomeUsuario={nomeUsuario}
           />
         )}
 
@@ -7268,14 +7148,6 @@ function App() {
           </section>
         )}
 
-        {telaAtual === "historicoCliente" && !clienteHistorico && (
-          <section className="painel">
-            <p>Nenhum cliente selecionado.</p>
-            <button type="button" onClick={() => setTelaAtual("clientes")}>
-              Voltar para Clientes
-            </button>
-          </section>
-        )}
 
         {telaAtual === "rotas" && (
           <Rotas

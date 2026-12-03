@@ -309,7 +309,13 @@ Nas telas de trabalho (lista de inspeções, editor) o nome continua, para o ope
 
 ## Falta
 
-- [ ] Serviços na tela: escolher a parte também no e-mail e no Histórico (hoje sempre a completa), se precisar
+- [x] Serviços na tela: parte também no e-mail e no Histórico (03/12/2026, `SeletorParte` em `Janelas.jsx`,
+  inicia com a parte do Imprimir; assunto "Relatório de Serviços" quando for só serviços).
+- [x] Formato dos campos (03/12/2026, `Editor.jsx`): `DATAS` inclui "Data do serviço" (calendário, grava
+  dd/mm/aaaa); `NUMERICOS` (NF, pedido, códigos, OS) com `inputMode=numeric` sem bloquear letras;
+  `DECIMAIS` (metragens e medidas) com `inputMode=decimal`; medidas de corte/emenda filtram para
+  algarismos/vírgula/ponto e padronizam no blur. Operações atualizam por função (`mudarServicos(fn)`)
+  para não perder valor em blur + change seguidos.
 
 - [ ] Rodar `Publicar\MWInspecaoQualidade\Atualizar.cmd` (`.exe` de 171 MB já pronto, Partes 7 e 11) - deploy na rede, pelo usuário
 - [ ] Definir a data da virada (desktop só leitura)

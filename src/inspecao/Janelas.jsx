@@ -5,7 +5,18 @@ import {
 } from 'lucide-react'
 import * as api from './api'
 import { recarregarPorVersaoAntiga } from '../atualizacaoApp'
-import { valor, camposRelatorio, CAMPOS_DADOS_GERAIS, semNomeCliente } from './modelo'
+import { valor, camposRelatorio, CAMPOS_DADOS_GERAIS, semNomeCliente, PARTES_IMPRESSAO } from './modelo'
+
+/** Seletor da parte do relatório (Completa / Recebimento / Serviços na tela). */
+function SeletorParte({ parte, mudar, disabled }) {
+  return (
+    <label className="iq-campo iq-campo-parte"><span>Parte do relatório</span>
+      <select className="iq-select" value={parte} disabled={disabled} onChange={(e) => mudar(e.target.value)}>
+        {PARTES_IMPRESSAO.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+      </select>
+    </label>
+  )
+}
 
 export function Modal({ titulo, fechar, children, largo, icone: Icone }) {
   const fecharRef = useRef(fechar)
@@ -55,9 +66,10 @@ function corpoEmail(lista, mensagem) {
  * Envio por e-mail. `itens`: [{ ins, dets, fotos }] já carregados (1 = individual, vários = lote).
  * Gera os PDFs aqui, divide em vários e-mails se passar do limite e marca o envio em cada inspeção.
  */
-export function JanelaEmail({ itens, fechar, aoEnviar }) {
+export function JanelaEmail({ itens, fechar, aoEnviar, parteInicial = 'completa' }) {
   const [para, setPara] = useState('')
   const [mensagem, setMensagem] = useState('')
+  const [parte, setParte] = useState(parteInicial)
   const [estado, setEstado] = useState({ fase: 'pronto', texto: '' })
   const [usuarios, setUsuarios] = useState([])
   useEffect(() => {
@@ -78,7 +90,7 @@ export function JanelaEmail({ itens, fechar, aoEnviar }) {
       const pdfs = []
       for (const [k, it] of itens.entries()) {
         setEstado({ fase: 'gerando', texto: `Gerando PDF ${k + 1} de ${itens.length}...` })
-        const blob = await rel.gerarPdf(it.ins, it.dets, it.fotos)
+        const blob = await rel.gerarPdf(it.ins, it.dets, it.fotos, { parte })
         if (blob.size > LIMITE_EMAIL) throw new Error(`O PDF da inspeção ${it.ins.numero} tem ${(blob.size / 1048576).toFixed(1)} MB, acima do limite do e-mail. Reduza as fotos.`)
         pdfs.push({ it, blob })
       }
@@ -95,11 +107,12 @@ export function JanelaEmail({ itens, fechar, aoEnviar }) {
         const lista = parte.map((p) => p.it.ins)
         // assunto identifica o cliente só pelo código, nunca pelo nome
         const codigos = [...new Set(lista.map((i) => valor(i.dados_gerais, 'Código cliente')).filter(Boolean))]
+        const doc = parte === 'servicos' ? 'Relatório de Serviços' : 'Relatório de Inspeção'
         const assunto = lista.length === 1
-          ? `Relatório de Inspeção Nº ${lista[0].numero} - rev ${String(lista[0].revisao).padStart(2, '0')}${codigos[0] ? ` - cód. ${codigos[0]}` : ''}`
+          ? `${doc} Nº ${lista[0].numero} - rev ${String(lista[0].revisao).padStart(2, '0')}${codigos[0] ? ` - cód. ${codigos[0]}` : ''}`
           : `Relatórios de Inspeção - ${lista.length} inspeção(ões)${codigos.length === 1 ? ` - cód. ${codigos[0]}` : ''}${partes.length > 1 ? ` (parte ${k + 1}/${partes.length})` : ''}`
         const anexos = []
-        for (const p of parte) anexos.push({ nome: rel.nomeArquivo(p.it.ins, 'pdf'), base64: await rel.paraBase64(p.blob) })
+        for (const p of parte) anexos.push({ nome: rel.nomeArquivo(p.it.ins, 'pdf', false, parte), base64: await rel.paraBase64(p.blob) })
         await api.enviarEmail({ para: destinos, assunto, html: corpoEmail(lista, mensagem), anexos, inspecoes: lista.map((i) => ({ id: i.id, revisao: i.revisao })) })
       }
       setEstado({ fase: 'ok', texto: `${itens.length} relatório(s) enviado(s) para ${destinos.join(', ')}.` })
@@ -112,6 +125,7 @@ export function JanelaEmail({ itens, fechar, aoEnviar }) {
     <Modal titulo={itens.length === 1 ? `Enviar relatório Nº ${itens[0].ins.numero}` : `Enviar ${itens.length} relatórios`} fechar={ocupado ? () => {} : fechar} icone={Mail}>
       <p className="iq-dica">O PDF {itens.length > 1 ? 'de cada inspeção vai' : 'vai'} anexado; o texto padrão (cliente, nota fiscal, data) entra sozinho.
         {itens.length > 1 ? ' Se passar do limite de tamanho, vai em mais de um e-mail.' : ''}</p>
+      <SeletorParte parte={parte} mudar={setParte} disabled={ocupado} />
       <label className="iq-campo"><span>Para (um por linha)</span>
         <textarea rows={4} value={para} onChange={(e) => setPara(e.target.value)} disabled={ocupado} placeholder="qualidade@phenixonline.com.br" /></label>
       {sugestoes.length > 0 && !ocupado && (
@@ -184,10 +198,11 @@ export function JanelaSelecionarEmail({ fechar, seguir }) {
 }
 
 /** Revisões finalizadas: gerar o relatório de qualquer uma e ver o que mudou da anterior. */
-export function JanelaHistorico({ ins, fechar }) {
+export function JanelaHistorico({ ins, fechar, parteInicial = 'completa' }) {
   const [revs, setRevs] = useState(null)
   const [comparando, setComparando] = useState(null)
   const [gerando, setGerando] = useState('')
+  const [parte, setParte] = useState(parteInicial)
   useEffect(() => { api.listarRevisoes(ins.id).then(setRevs) }, [ins.id])
 
   async function gerar(rev, tipo) {
@@ -199,8 +214,8 @@ export function JanelaHistorico({ ins, fechar }) {
       const fotos = Object.fromEntries(dets.map((d) => [d.id, d.fotos || []]))
       const insRev = { ...ins, ...r, revisao: rev.revisao, alterado_em: r.alterado_em || rev.finalizado_em }
       const interno = tipo === 'pdfint'
-      const blob = tipo === 'word' ? await rel.gerarWord(insRev, dets, fotos) : await rel.gerarPdf(insRev, dets, fotos, { interno })
-      rel.baixar(blob, rel.nomeArquivo(insRev, tipo === 'word' ? 'docx' : 'pdf', interno))
+      const blob = tipo === 'word' ? await rel.gerarWord(insRev, dets, fotos, { parte }) : await rel.gerarPdf(insRev, dets, fotos, { interno, parte })
+      rel.baixar(blob, rel.nomeArquivo(insRev, tipo === 'word' ? 'docx' : 'pdf', interno, parte))
     } catch (e) { if (!recarregarPorVersaoAntiga(e)) alert('Não foi possível gerar: ' + e.message) }
     setGerando('')
   }
@@ -225,6 +240,7 @@ export function JanelaHistorico({ ins, fechar }) {
   return (
     <Modal titulo={`Histórico - Relatório Nº ${ins.numero}`} fechar={fechar} icone={History} largo>
       <p className="iq-dica">Cada finalização guarda o relatório exatamente como estava. Gere o PDF/Word de qualquer revisão ou compare com a anterior.</p>
+      <SeletorParte parte={parte} mudar={setParte} disabled={!!gerando} />
       {revs === null ? <p className="iq-vazio"><Loader2 className="iq-gira" /></p> : !revs.length ? <p className="iq-vazio">Nenhuma revisão finalizada ainda.</p> : (
         <div className="iq-revisoes">
           {revs.map((r, i) => {

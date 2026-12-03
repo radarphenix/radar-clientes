@@ -256,9 +256,12 @@ Botoes principais:
 - Funcao: abre conversa WhatsApp do cliente.
 - Regra: cliente precisa ter whatsapp ou telefone cadastrado.
 
-5. Acomp. (card de cliente)
+5. Ficha (card de cliente)
 
-- Funcao: abre a tela **Acompanhamentos CIGAM** do cliente, dentro do Radar (somente consulta).
+- Funcao: abre a **Ficha do cliente**, que junta o antigo botao Acomp. e o antigo botao Historico (03/12/2026).
+  Abas: Visao geral, Acompanhamentos, Pedidos, Notas, Financeiro (conforme os acessos) e **Historico**.
+  Cliente sem codigo abre so no Historico.
+- Aba **Acompanhamentos** (somente consulta):
 - Mostra a linha do tempo dos acompanhamentos lancados no CIGAM: data/hora, quem registrou, contato, assunto, texto, datas prevista/realizada e anexos.
 - Filtros: **Comerciais** (padrao; esconde registros automaticos do CIGAM como remessa bancaria), **Com anexos** e **Tudo**; campo de busca no texto, usuario ou nome do anexo.
 - **Visao geral** (primeira aba da Ficha CIGAM, acesso proprio "Visao geral do cliente (CIGAM)"): comprado em 12 meses (e variacao contra os 12 anteriores), valor medio por nota, ultima compra, ritmo de compra com proxima compra prevista, grafico de compras por mes, pedidos em aberto, financeiro com pontualidade (% pago em dia e atraso medio; so com acesso ao financeiro) e produtos mais comprados (quantidade, ultimo preco e data). Em **Pedidos**, toque no pedido para ver os itens. Itens e produtos mostram as medidas do configurador do CIGAM (largura x comprimento, CFM, gramatura, espessura); o mesmo produto em tamanhos diferentes aparece separado.
@@ -277,17 +280,17 @@ Botoes principais:
 - Funcao: abre a tela Amostras com filtro inicial do cliente.
 - Regra: aparece somente para perfis liberados no painel administrativo.
 
-7. Historico (card de cliente)
+7. Historico (aba da Ficha do cliente; o botao Historico do card saiu em 03/12/2026)
 
-- Funcao: abre a tela Historico do Cliente, com linha do tempo de visitas
-  (rotas) e amostras enviadas, mais recente primeiro, agrupada por mes.
-- Mostra resumo (visitas realizadas, cancelamentos, amostras enviadas,
-  data da ultima visita), filtros rapidos (Tudo / Visitas / Amostras) e,
-  em cancelamentos, o motivo informado pelo tecnico quando existir.
-- Regra: o bloco de amostras (contador, filtro e eventos) so aparece para
-  perfis com acesso liberado a Amostras no painel administrativo; visitas
-  aparecem para qualquer perfil, dentro do que a rota da pessoa permite ver.
-- Disponivel para qualquer perfil (nao e restrito a admin).
+- Linha do tempo do cliente, mais recente primeiro, agrupada por mes: visitas de rota (de qualquer
+  rota do cliente, nao so as da pessoa), visitas registradas em acompanhamento (VISITA / VISITA TECNICA),
+  amostras e, para quem tem acesso, as inspecoes de qualidade.
+- Resumo: **Visitas realizadas** (mesma regra da Visao geral: rota marcada como visitado ou acompanhamento
+  de visita, o mesmo dia conta uma vez; aqui sem limite de periodo), **Ultima visita** (so visita feita,
+  nunca cancelamento), **Agendadas** (de hoje em diante), **Cancelamentos** e **Amostras enviadas**.
+- Visita feita aparece na data em que foi visitada; agendada e cancelada, na data prevista. Amostra aparece
+  na data em que foi criada (editar nao muda a posicao).
+- Regra: amostras so para perfis com Amostras liberado; inspecoes so para quem tem acesso as Inspecoes.
 
 ## 7. Tela Amostras
 
@@ -489,7 +492,7 @@ Painel Cliente Atual:
 
 3. Acompanhamento
 
-- Funcao: abre a tela Acompanhamentos CIGAM do cliente atual (mesma do botao Acomp. do card). O Voltar retorna para a rota.
+- Funcao: botao **Ficha**: abre a Ficha do cliente atual (mesma do botao Ficha do card). O Voltar retorna para a rota.
 
 4. Cancelar
 
@@ -1420,7 +1423,13 @@ O servidor confere as mesmas permissoes: esconder o menu nao e a unica protecao.
   servicos. Assinaturas continuam na aba Recebimento. Cartao da lista mostra o selo "Servicos".
 - **Imprimir (Completa / Recebimento / Servicos na tela):** seletor ao lado dos botoes PDF, PDF interno
   e Word. Completa = recebimento + servicos; Servicos sai como "Relatorio de Servicos" com a
-  identificacao, o quadro de corte e emenda, os itens e o parecer. E-mail e Historico usam a completa.
+  identificacao, o quadro de corte e emenda, os itens e o parecer. O e-mail e o Historico tem o mesmo
+  seletor "Parte do relatorio" (ja vem com a parte escolhida em Imprimir); no e-mail de Servicos o assunto
+  sai como "Relatorio de Servicos".
+- **Campos ja no formato:** datas (entrada, inspecao e data do servico) abrem o calendario e ficam
+  gravadas como dd/mm/aaaa; nota fiscal, pedido, codigos e ordem de servico abrem o teclado numerico no
+  celular; metragens e medidas abrem o teclado com virgula. No corte/emenda, as medidas aceitam so
+  numeros e ficam padronizadas ao sair do campo (ex.: 25.5 vira 25,5).
   O Exportar para o programa desktop leva so o recebimento.
 - **Tecnicas (recebimento):** as medidas ficam em dois grupos - **Medidas informadas** (o que veio do
   cliente, da etiqueta ou da nota) e **Medidas aferidas (Phenix)** (o que foi medido aqui). Os dois
@@ -1466,7 +1475,7 @@ O servidor confere as mesmas permissoes: esconder o menu nao e a unica protecao.
 - **Lixeira** (aprovador): filtro na lista; Restaurar devolve a inspecao.
 - **Alerta do Google Drive** (aprovador): se a autorizacao das fotos cair, a lista mostra um aviso vermelho.
   Avise o administrador para refazer a autorizacao (passos no INSPECAO_QUALIDADE.md).
-- **No historico do cliente** (Comercial > Clientes > Historico): quem tem acesso as Inspecoes ve a secao
+- **No historico do cliente** (Comercial > Clientes > Ficha > aba Historico): quem tem acesso as Inspecoes ve a secao
   "Inspecoes de qualidade" com as 10 mais recentes daquele cliente; tocar abre a inspecao e o voltar do
   navegador retorna ao historico. So aparecem inspecoes em que o cliente foi escolhido pela busca (com codigo).
 - **Voltar:** o botao/gesto de voltar do navegador ou do celular volta da inspecao para a lista.

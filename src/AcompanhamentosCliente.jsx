@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { chamarAcompanhamentosCigam as chamar } from "./lib/cigamAcompanhamentos.js";
 import { NotasCigam, PedidosCigam, TitulosCigam, VisaoGeralCigam } from "./FichaCigam.jsx";
+import HistoricoCliente from "./HistoricoCliente.jsx";
 
-// Acompanhamentos do cliente lidos do CIGAM (somente leitura) pela função cigam-acompanhamentos.
+// Ficha do cliente (botão "Ficha" em Clientes): Visão geral, Acompanhamentos, Pedidos, Notas, Financeiro
+// (lidos do CIGAM, somente leitura, pela função cigam-acompanhamentos) e Histórico (Radar).
 // Detalhes da integração: INTEGRACAO_CIGAM_ESTUDO.md.
 
 const LIMITE_TEXTO = 420;
@@ -164,14 +166,22 @@ function Acompanhamento({ item, cliente }) {
   );
 }
 
-export default function AcompanhamentosCliente({ cliente, podeVendas = false, podeVisao = false, podeFinanceiro = false }) {
-  const abas = [
-    ...(podeVisao ? [{ id: "visao", nome: "Visão geral", curto: "Geral" }] : []),
-    { id: "acomp", nome: "Acompanhamentos", curto: "Acomp." },
-    ...(podeVendas ? [{ id: "pedidos", nome: "Pedidos" }, { id: "notas", nome: "Notas" }] : []),
-    ...(podeFinanceiro ? [{ id: "titulos", nome: "Financeiro", curto: "Financ." }] : []),
-  ];
-  const inicial = podeVisao ? "visao" : "acomp";
+export default function AcompanhamentosCliente({
+  cliente, podeVendas = false, podeVisao = false, podeFinanceiro = false,
+  podeAmostras = false, consultarAmostras, podeInspecao = false, abrirInspecao, nomeUsuario = () => "",
+}) {
+  // cliente sem código: só o Histórico (o resto depende do código no ERP)
+  const temCodigo = Number(codigoCigam(cliente)) > 0;
+  const abas = temCodigo
+    ? [
+        ...(podeVisao ? [{ id: "visao", nome: "Visão geral", curto: "Geral" }] : []),
+        { id: "acomp", nome: "Acompanhamentos", curto: "Acomp." },
+        ...(podeVendas ? [{ id: "pedidos", nome: "Pedidos" }, { id: "notas", nome: "Notas" }] : []),
+        ...(podeFinanceiro ? [{ id: "titulos", nome: "Financeiro", curto: "Financ." }] : []),
+        { id: "historico", nome: "Histórico", curto: "Hist." },
+      ]
+    : [{ id: "historico", nome: "Histórico", curto: "Hist." }];
+  const inicial = !temCodigo ? "historico" : podeVisao ? "visao" : "acomp";
   const [aba, setAba] = useState(inicial);
   // Aba já aberta fica montada (escondida) para não consultar o CIGAM de novo ao voltar nela.
   const [visitadas, setVisitadas] = useState(["acomp", inicial]);
@@ -179,7 +189,7 @@ export default function AcompanhamentosCliente({ cliente, podeVendas = false, po
     setAba(id);
     if (!visitadas.includes(id)) setVisitadas([...visitadas, id]);
   }
-  const [lista, setLista] = useState(null);
+  const [lista, setLista] = useState(temCodigo ? null : []);
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState("comerciais");
   const [busca, setBusca] = useState("");
@@ -200,6 +210,7 @@ export default function AcompanhamentosCliente({ cliente, podeVendas = false, po
 
   useEffect(() => {
     let ativo = true;
+    if (!temCodigo) return undefined; // sem código: lista já começa vazia
     chamar({ cliente: codigoCigam(cliente) })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
@@ -214,7 +225,7 @@ export default function AcompanhamentosCliente({ cliente, podeVendas = false, po
     return () => {
       ativo = false;
     };
-  }, [cliente, tentativa]);
+  }, [cliente, tentativa, temCodigo]);
 
   const contagem = useMemo(() => {
     const l = lista || [];
@@ -267,19 +278,21 @@ export default function AcompanhamentosCliente({ cliente, podeVendas = false, po
     <section className="painel acomp-painel">
       <div className="acomp-topo">
         <div>
-          {abas.length === 1 && <span className="acomp-sobretitulo">Acompanhamentos</span>}
+          <span className="acomp-sobretitulo">Ficha do cliente</span>
           <h2>{cliente.cliente || "Cliente sem nome"}</h2>
           <p className="acomp-sub">
-            <span><strong>Código:</strong> {codigoCigam(cliente)}</span>
+            <span><strong>Código:</strong> {temCodigo ? codigoCigam(cliente) : "-"}</span>
             <span>
               <strong>Cidade:</strong> {cliente.cidade || "-"}
               {cliente.uf ? ` / ${cliente.uf}` : ""}
             </span>
           </p>
         </div>
-        <a className="acomp-portal" href={urlPortal(cliente)} target="_blank" rel="noreferrer">
-          Abrir no portal
-        </a>
+        {temCodigo && (
+          <a className="acomp-portal" href={urlPortal(cliente)} target="_blank" rel="noreferrer">
+            Abrir no portal
+          </a>
+        )}
       </div>
 
       {abas.length > 1 && (
@@ -307,6 +320,12 @@ export default function AcompanhamentosCliente({ cliente, podeVendas = false, po
       {visitadas.includes("pedidos") && <div hidden={aba !== "pedidos"}><PedidosCigam cliente={codigoCigam(cliente)} /></div>}
       {visitadas.includes("notas") && <div hidden={aba !== "notas"}><NotasCigam cliente={codigoCigam(cliente)} /></div>}
       {visitadas.includes("titulos") && <div hidden={aba !== "titulos"}><TitulosCigam cliente={codigoCigam(cliente)} /></div>}
+      {visitadas.includes("historico") && (
+        <div hidden={aba !== "historico"}>
+          <HistoricoCliente cliente={cliente} acompanhamentos={erro ? [] : lista} podeAmostras={podeAmostras} consultarAmostras={consultarAmostras}
+            podeInspecao={podeInspecao} abrirInspecao={abrirInspecao} nomeUsuario={nomeUsuario} />
+        </div>
+      )}
 
       <div hidden={aba !== "acomp"}>
       {erro && (

@@ -2,7 +2,14 @@
 
 ## Acompanhamentos do CIGAM no Radar (2026-11-24)
 
-- Botao **Acomp.** (card de cliente em `App.jsx` e Cliente atual em `RotasOperacao.jsx`) abre a tela `acompanhamentosCliente` (`src/AcompanhamentosCliente.jsx` + `acompanhamentos-cliente.css`) em vez do portal.
+- **Ficha do cliente (03/12/2026)**: os botões Acomp. e Histórico viraram um só, **Ficha** (card de cliente e Cliente atual da rota).
+  A tela `acompanhamentosCliente` ganhou a aba **Histórico** (`src/HistoricoCliente.jsx`, agora autônomo: lê `rota_clientes` direto
+  pelo cliente, amostras com código exato, inspeções e as visitas dos acompanhamentos já carregados). Regra de visita igual à da
+  Visão geral (rota VISITADO na data `visitado_em` ou acompanhamento VISITA/VISITA TECNICA, um por dia). Corrigido: pendente contava
+  como realizada, cancelamento virava "última visita", data prevista no lugar da visitada, representante só via as próprias rotas
+  (o histórico vinha de `linhasPesquisaRotas`), amostra ordenada por `updated_at`. Tela `historicoCliente` removida. Cliente sem
+  código abre só no Histórico.
+- Botao **Ficha** (antes Acomp.; card de cliente em `App.jsx` e Cliente atual em `RotasOperacao.jsx`) abre a tela `acompanhamentosCliente` (`src/AcompanhamentosCliente.jsx` + `acompanhamentos-cliente.css`) em vez do portal.
 - Edge Function `cigam-acompanhamentos` (somente leitura, `verify_jwt = true`): login no Portal Representante como o navegador (EncryptData + formulario), cookie `CGPortal_Token` = Bearer da API CIGAM; lista via `Acompanhamentos/Buscar` (tipo Empresa) e baixa anexo pela tela do portal (`_DownloadAnexo`), pois a CDN exige token proprio. Trava: o usuario precisa enxergar o cliente (RLS de `clientes`).
 - Segredos `CIGAM_USUARIO`/`CIGAM_SENHA` (usuario tecnico, acesso Web ao Portal Representante); copia local em `cigam_credenciais.local` (fora do git).
 - Desempenho: o POST de login do portal leva ~20 s (lado CIGAM; NetworkInfo nao influi). A sessao (cookies + `CGPortal_Token`) fica na tabela `cigam_sessao` (migration `20261124190000`, RLS sem politicas, so service_role) e e reaproveitada entre instancias; login novo so quando o CIGAM recusa. O app chama `?aquecer=1` ao entrar (`src/lib/cigamAcompanhamentos.js`), que revalida (chamada leve) ou renova em segundo plano. Medido a frio: lista 2,4 s, download 22 MB 2,2 s (antes ~30 s). Registros automaticos (remessa bancaria) marcados por regex e escondidos no filtro padrao.
