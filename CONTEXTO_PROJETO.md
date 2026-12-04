@@ -1362,6 +1362,14 @@ No Historico anual, a composicao da comissao mostra separadamente comissao perce
     removido;
   - backup anterior:
     `.codex-backups/20260724_100837_riscos_meu_dia_planejamento`.
+- [Ajuste em 2026-12-04] Origem por cidade ou cliente (Proximos e Ordenar por distancia):
+  - o modal de cidade (`modalCidadeAberto`, App.jsx) tambem lista ate 8 clientes
+    ja carregados com coordenada (`clientesOrigemSugeridos`, busca por nome ou
+    codigo sem acento); escolher um cliente usa a latitude/longitude dele como
+    origem (mesmo callback de `selecionarCidade`);
+  - o confirm() do navegador virou a janela `escolhaOrigem` (`perguntarOrigem`
+    devolve "local" | "busca" | null) com os botoes Usar minha localizacao
+    atual / Buscar cidade ou cliente / Cancelar.
 - [Correcao em 2026-07-24] Clientes proximos e busca de cidade:
   - clientes com UF `EX` deixaram de entrar no calculo de proximidade;
   - o modal de cidade passou a remover sugestoes duplicadas antes de renderizar;

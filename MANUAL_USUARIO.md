@@ -540,7 +540,7 @@ Botoes principais:
 
 - Funcao: recalcula sequencia por distancia.
 - Regras:
-- Usuario escolhe origem (localizacao atual ou cidade manual).
+- Usuario escolhe origem numa janela com tres botoes: Usar minha localizacao atual, Buscar cidade ou cliente (nome ou codigo; cliente usa a coordenada dele). Vale tambem para Ordenar por distancia da rota.
 - Exige clientes com coordenadas.
 - Registra evento no historico textual da rota.
 

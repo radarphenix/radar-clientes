@@ -681,6 +681,8 @@ function App() {
   const [confirmarNovaSenha, setConfirmarNovaSenha] = useState("");
   const [origemOrdenacaoRota, setOrigemOrdenacaoRota] = useState("");
   const [modalCidadeAberto, setModalCidadeAberto] = useState(false);
+  // Janela de escolha da origem: { titulo, resolver } (resolve "local" | "busca" | null).
+  const [escolhaOrigem, setEscolhaOrigem] = useState(null);
   const [ultimaCidadeBuscada, setUltimaCidadeBuscada] = useState("");
   const [textoCidadeBusca, setTextoCidadeBusca] = useState("");
 
@@ -1616,6 +1618,44 @@ function App() {
     carregarResumoGeo();
 
     setCarregando(false);
+  }
+
+  // Origem por cliente: busca nos clientes já carregados que têm coordenada.
+  const clientesOrigemSugeridos = useMemo(() => {
+    const termo = textoCidadeBusca
+      .trim()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase();
+
+    if (termo.length < 3) return [];
+
+    const sem = (valor) =>
+      String(valor ?? "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .toLowerCase();
+
+    return clientes
+      .filter(
+        (cliente) =>
+          cliente.latitude != null &&
+          cliente.longitude != null &&
+          (sem(cliente.cliente).includes(termo) ||
+            sem(cliente.codigo_cliente).includes(termo)),
+      )
+      .slice(0, 8);
+  }, [clientes, textoCidadeBusca]);
+
+  function perguntarOrigem(titulo) {
+    return new Promise((resolve) => {
+      setEscolhaOrigem({ titulo, resolver: resolve });
+    });
+  }
+
+  function responderOrigem(resposta) {
+    escolhaOrigem?.resolver(resposta);
+    setEscolhaOrigem(null);
   }
 
   function abrirModalCidade(callback) {
@@ -3100,11 +3140,11 @@ function App() {
   }, [clientes, localizacaoUsuario, modoProximos, raioKm]);
 
   async function buscarClientesProximos() {
-    const usarLocalizacaoAtual = confirm(
-      "Deseja usar sua localização atual?\n\nOK = Usar localização atual\nCancelar = Informar cidade manualmente",
-    );
+    const escolha = await perguntarOrigem("De onde buscar os clientes próximos?");
 
-    if (usarLocalizacaoAtual) {
+    if (!escolha) return;
+
+    if (escolha === "local") {
       if (!navigator.geolocation) {
         alert("Geolocalização não disponível neste dispositivo.");
         return;
@@ -4508,11 +4548,11 @@ function App() {
       return;
     }
 
-    const usarLocalizacaoAtual = confirm(
-      "Deseja ordenar usando sua localização atual?\n\nOK = Usar localização atual\nCancelar = Informar cidade manualmente",
-    );
+    const escolha = await perguntarOrigem("De onde partir para ordenar a rota?");
 
-    if (usarLocalizacaoAtual) {
+    if (!escolha) return;
+
+    if (escolha === "local") {
       if (!navigator.geolocation) {
         alert("Geolocalização não disponível neste dispositivo.");
         return;
@@ -7208,17 +7248,64 @@ function App() {
         )}
       </main>
 
+      {escolhaOrigem && (
+        <div
+          className="modal-cidade-overlay"
+          onClick={() => responderOrigem(null)}
+        >
+          <div
+            className="modal-cidade modal-origem"
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            <div className="modal-cidade-cabecalho">
+              <h2>{escolhaOrigem.titulo}</h2>
+              <p>Escolha o ponto de partida da distância.</p>
+            </div>
+
+            <button
+              type="button"
+              className="origem-opcao origem-opcao-principal"
+              onClick={() => responderOrigem("local")}
+              autoFocus
+            >
+              <MapPin size={20} />
+              Usar minha localização atual
+            </button>
+
+            <button
+              type="button"
+              className="origem-opcao"
+              onClick={() => responderOrigem("busca")}
+            >
+              <Search size={20} />
+              Buscar cidade ou cliente
+            </button>
+
+            <button
+              type="button"
+              className="cidade-fechar"
+              onClick={() => responderOrigem(null)}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
       {modalCidadeAberto && (
         <div className="modal-cidade-overlay">
           <div className="modal-cidade">
             <div className="modal-cidade-cabecalho">
-              <h2>Selecionar cidade</h2>
-              <p>Digite pelo menos 3 letras e escolha uma das sugestões.</p>
+              <h2>Selecionar cidade ou cliente</h2>
+              <p>
+                Digite pelo menos 3 letras (cidade, nome ou código do cliente) e
+                escolha uma das sugestões.
+              </p>
             </div>
 
             <input
               type="text"
-              placeholder="Ex.: Parobé, Novo Hamburgo, Porto Alegre"
+              placeholder="Ex.: Parobé, Novo Hamburgo ou nome do cliente"
               value={textoCidadeBusca}
               onChange={(e) => setTextoCidadeBusca(e.target.value)}
               autoFocus
@@ -7238,11 +7325,49 @@ function App() {
 
             {!carregandoCidade &&
               textoCidadeBusca.trim().length >= 3 &&
-              sugestoesCidade.length === 0 && (
+              sugestoesCidade.length === 0 &&
+              clientesOrigemSugeridos.length === 0 && (
                 <div className="cidade-ajuda">
-                  Nenhuma cidade encontrada. Tente informar cidade e UF.
+                  Nenhuma cidade ou cliente encontrado. Tente informar cidade e
+                  UF.
                 </div>
               )}
+
+            {clientesOrigemSugeridos.length > 0 && (
+              <>
+                <div className="cidade-secao">Clientes</div>
+                <div className="cidade-lista">
+                  {clientesOrigemSugeridos.map((cliente) => (
+                    <button
+                      key={`cli-${cliente.id}`}
+                      type="button"
+                      className="cidade-item"
+                      onClick={() =>
+                        selecionarCidade({
+                          nome: cliente.cliente,
+                          latitude: Number(cliente.latitude),
+                          longitude: Number(cliente.longitude),
+                        })
+                      }
+                    >
+                      <strong>{cliente.cliente}</strong>
+                      <span>
+                        {[
+                          cliente.codigo_cliente,
+                          [cliente.cidade, cliente.uf].filter(Boolean).join("/"),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {sugestoesCidade.length > 0 && clientesOrigemSugeridos.length > 0 && (
+              <div className="cidade-secao">Cidades</div>
+            )}
 
             <div className="cidade-lista">
               {sugestoesCidade.map((item, index) => (
