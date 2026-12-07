@@ -2086,3 +2086,12 @@ Fechamento das pendências da auditoria de 2026-08 e dos alertas do `supabase db
 - **Teste visual** (Playwright, usuário demo, cliente 002246 com 3 vendas e 8 notas sem faturamento): desktop 1920, notebook 1366 e celular 390 conferidos; 8 selos "Sem faturamento", resumo R$ 30.968,44 / 3 notas de venda / última compra 29/05/2026 (antes contava a remessa de R$ 150 mil e a última compra era 29/07); Voltar retorna à lista nas três larguras.
 - Função publicada em 27/11/2026; POP-COM-001 v1.29 e manual atualizados.
 - Comissão sobre a venda de ativo (MWComissoes) não verificada: decisão do usuário, não é necessário. Pendente só rodar o script das views do BI na base oficial.
+
+## Fotos do celular do MWRecebimentoTelas (07/12/2026)
+
+Rota pública `/recebimento/celular?t=` (`src/recebimento/CelularRecebimento.jsx`, registrada em `main.jsx`,
+sem login, sem manifesto) e Edge Function `receb-tela-celular` (`verify_jwt = false`, código da sessão
+como autorização). Atende o desktop MWRecebimentoTelas, que roda no GO-Global e não consegue receber o
+celular pela rede local. Tabelas `receb_tela_celular_sessoes`/`_fotos` e bucket privado
+`receb-tela-celular` (migration `20261207120000`). Detalhes em
+`01_Desktop/MWRecebimentoTelas/MWRecebimentoTelas/Docs/PROJETO_RECEBIMENTO_TELAS.md` §16.

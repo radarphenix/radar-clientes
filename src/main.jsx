@@ -35,6 +35,15 @@ if (ehInspecaoCelular) {
   document.title = 'Fotos da Inspeção - Phenix'
   document.querySelector('link[rel="manifest"]')?.remove()
 }
+// Página do celular do MWRecebimentoTelas (desktop no GO-Global), mesmo esquema sem login.
+const ROTA_RECEB_CELULAR = '/recebimento/celular'
+const ehRecebCelular = rota === ROTA_RECEB_CELULAR
+// eslint-disable-next-line react-refresh/only-export-components -- arquivo de entrada, não é recarregado a quente
+const RecebCelular = lazy(() => import('./recebimento/CelularRecebimento.jsx'))
+if (ehRecebCelular) {
+  document.title = 'Fotos da conferência - Phenix'
+  document.querySelector('link[rel="manifest"]')?.remove()
+}
 
 function identidadeVestePhenix(titulo) {
   document.title = titulo
@@ -72,12 +81,13 @@ if (ehCadastroProdutos) {
 if (ehPromocao || ehFeiraVestePhenix) iniciarVerificacaoAtualizacao()
 // Radar (instalado ou aba): troca de versão ao voltar após 15+ min fora, sem edição aberta;
 // e recarrega na hora se a aba pedir código de um deploy antigo que já sumiu.
-else if (!ehCadastroProdutos && !ehInspecaoCelular) iniciarAtualizacaoRadar(telaLivreParaRecarregar)
+else if (!ehCadastroProdutos && !ehInspecaoCelular && !ehRecebCelular) iniciarAtualizacaoRadar(telaLivreParaRecarregar)
 else iniciarVerificacaoAtualizacao()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     {ehInspecaoCelular ? <Suspense fallback={null}><InspecaoCelular /></Suspense>
+      : ehRecebCelular ? <Suspense fallback={null}><RecebCelular /></Suspense>
       : ehPromocao ? <FormularioPromocao /> : ehFeiraVestePhenix ? <FeiraVestePhenix /> : ehCadastroProdutos ? <CadastroProdutosAvulso /> : <App />}
   </StrictMode>,
 )
