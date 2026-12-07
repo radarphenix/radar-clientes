@@ -1402,7 +1402,8 @@ O servidor confere as mesmas permissoes: esconder o menu nao e a unica protecao.
 ### Qualidade > Inspecoes
 
 - **Lista:** um cartao por inspecao (faixa laranja = rascunho, verde = finalizada, vermelha = alguem
-  editando). Busca por cliente, codigo, NF, produto ou numero e filtros Todas / Rascunho / Paradas +24h /
+  editando). Selos no cartao: **Entrada** (verde, ja tem informacoes tecnicas de entrada) e **Saida**
+  (laranja, ja tem servico cadastrado na aba Servicos na tela ou informacoes tecnicas de saida). Busca por cliente, codigo, NF, produto ou numero e filtros Todas / Rascunho / Paradas +24h /
   Finalizadas / Em edicao. "Nova inspecao" cria e ja abre.
 - **Paradas +24h:** rascunho sem nenhuma alteracao ha mais de 24 horas mostra no cartao "Parada ha X h/dias
   sem alteracao" (em laranja) e aparece no filtro Paradas +24h. Serve para achar inspecao aberta e esquecida. Clicar no menu Inspecoes sempre volta para esta lista,

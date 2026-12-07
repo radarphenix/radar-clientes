@@ -344,3 +344,10 @@ Regra nova:
   (só com a aba visível).
 - **Pendente:** o desktop MWInspecaoQualidade ainda trava ao abrir (arquivo `.editando`); alinhar se o
   desktop ainda for usado para editar.
+
+## Parte 13 (07/12/2026): selos Entrada e Saída no cartão da lista
+
+- O cartão da lista mostra **Entrada** (verde, `preenchidos(informacoes_tecnicas)`) e **Saída** (laranja,
+  `temAnaliseSaida`: serviço cadastrado na aba Serviços na tela, seja item, dado, corte/emenda ou parecer, ou
+  `temSaida`) ao lado do Lote; substitui o antigo selo "Serviços". `listar()` traz as colunas e `itens:inspecao_detalhamentos(aba)`.
+- Só tela, sem banco. Testado com o usuário demo em 1920, 1366 e 390 (abrir cartão e voltar).

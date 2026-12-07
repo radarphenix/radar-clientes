@@ -369,7 +369,9 @@
 .iq-parte { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; height: 34px; border: 1px solid var(--iq-borda); border-radius: 9px; background: var(--iq-azul-claro); color: var(--iq-azul); font-size: 13px; font-weight: 700; flex: 0 0 auto; }
 .iq-raiz .iq-parte .iq-select { width: auto; height: 28px; padding: 0 6px; font-size: 13px; border: 0; background: transparent; box-shadow: none; }
 .iq-cartao-selos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.iq-cartao-servicos { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--iq-azul-claro); color: var(--iq-azul); font-size: 12px; font-weight: 800; }
+.iq-cartao-analise { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.iq-cartao-analise.entrada { background: #e7f6ec; color: var(--iq-verde); }
+.iq-cartao-analise.saida { background: #fdf1dc; color: var(--iq-ambar); }
 
 /* corte e emenda */
 .iq-operacoes { display: flex; flex-direction: column; gap: 10px; }

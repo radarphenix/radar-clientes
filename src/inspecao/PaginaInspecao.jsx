@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ClipboardCheck, ClipboardList, Plus, Search, Lock, Camera, Factory, Mail, FolderInput, ListPlus, Trash2, RotateCcw, MoreHorizontal, ListChecks, Clock, Wrench } from 'lucide-react'
+import { ClipboardCheck, ClipboardList, Plus, Search, Lock, Camera, Factory, Mail, FolderInput, ListPlus, Trash2, RotateCcw, MoreHorizontal, ListChecks, Clock, Wrench, PackageCheck } from 'lucide-react'
 import './inspecao.css'
 import { supabase, listar, criar, papelAtual, listarLixeira, restaurar, titulosDetalhamentoPadrao, problemaDrive } from './api'
-import { pode, valor } from './modelo'
+import { pode, valor, preenchidos, temSaida } from './modelo'
 import { recarregarPorVersaoAntiga } from '../atualizacaoApp'
 import Editor from './Editor.jsx'
 import { JanelaEmail, JanelaImportar, JanelaModelos, JanelaSelecionarEmail, JanelaTipos } from './Janelas.jsx'
 
 const FILTROS = [['todas', 'Todas'], ['rascunho', 'Rascunho'], ['parada', 'Paradas +24h'], ['finalizada', 'Finalizadas'], ['edicao', 'Em edição']]
+/** Selo "Saída" do cartão: aba Serviços na tela com algo lançado (item, dado, corte/emenda ou parecer)
+ *  ou informações técnicas de saída. */
+const temAnaliseSaida = (i) =>
+  temSaida(i) ||
+  (i.itens || []).some((d) => d.aba === 'servicos') ||
+  preenchidos(i.servicos?.campos).length > 0 ||
+  (i.servicos?.operacoes?.length || 0) > 0 ||
+  !!(i.servicos?.parecer || '').trim()
+
 const PARADA_HORAS = 24   // rascunho sem nenhuma alteração há mais que isso ganha o aviso "parada"
 
 /** Rascunho esquecido: aberto e sem digitação há mais de 24 h. Devolve as horas paradas ou 0. */
@@ -274,7 +283,8 @@ export default function PaginaInspecao({ nome, irParaLista = 0, abrirId = null, 
                   </span>
                   <span className="iq-cartao-selos">
                     <span className="iq-cartao-lote">Lote {lote || '—'}</span>
-                    {(i.servicos?.operacoes?.length > 0 || (i.servicos?.parecer || '').trim()) && <span className="iq-cartao-servicos"><Wrench size={12} aria-hidden="true" /> Serviços</span>}
+                    {preenchidos(i.informacoes_tecnicas).length > 0 && <span className="iq-cartao-analise entrada" title="Tem informações técnicas de entrada (recebimento)"><PackageCheck size={12} aria-hidden="true" /> Entrada</span>}
+                    {temAnaliseSaida(i) && <span className="iq-cartao-analise saida" title="Tem análise de saída (serviços na tela ou informações técnicas de saída)"><Wrench size={12} aria-hidden="true" /> Saída</span>}
                   </span>
                   {parada > 0 && <span className="iq-cartao-parada"><Clock size={13} aria-hidden="true" /> {textoParada(parada)} sem alteração</span>}
                   <span className="iq-cartao-meta">
