@@ -124,6 +124,17 @@ O usuário técnico precisa destes direitos para cada leitura. Sufixo `_P` = pes
 
 Hoje o usuário técnico já lê clientes, pedidos, NF, títulos, oportunidades e acompanhamentos (varredura de 24/11/2026).
 
+### Até onde vai o acesso do usuário técnico (decisão de 26/11/2026)
+
+O acesso **não é ilimitado, mas também não é só leitura por parte do CIGAM**:
+- Não é acesso direto ao banco: só os endpoints publicados na Portais API (sem SQL livre).
+- O limite real são os direitos do usuário técnico no CIGAM (`_P/_C/_M/_E`) e o direito de portal/acesso Web.
+- As gravações (seção 3) provavelmente funcionam se o usuário tiver `_C/_M/_E`; isso **não foi conferido**.
+- `Usuario/Buscar` expõe `Senha`; não há limite aparente de volume por consulta.
+- **Decisão do usuário:** ele mesmo administra o usuário técnico no CIGAM; os direitos ficam **como estão** por
+  enquanto. A garantia de "somente leitura" é do código do Radar (nenhuma chamada de gravação), não do CIGAM.
+  Não consultar nem alterar direitos do usuário técnico sem pedido.
+
 ## 5. Cuidados e limitações
 
 - **Login pelo portal** (não oficial): uma atualização do CIGAM pode quebrar. Monitorar `Ambiente/Versao`.

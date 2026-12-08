@@ -2095,3 +2095,24 @@ como autorização). Atende o desktop MWRecebimentoTelas, que roda no GO-Global 
 celular pela rede local. Tabelas `receb_tela_celular_sessoes`/`_fotos` e bucket privado
 `receb-tela-celular` (migration `20261207120000`). Detalhes em
 `01_Desktop/MWRecebimentoTelas/MWRecebimentoTelas/Docs/PROJETO_RECEBIMENTO_TELAS.md` §16.
+
+## Download dos anexos de acompanhamento mais rápido (07/12/2026)
+
+Reclamação: download do anexo do Acompanhamento lento, principalmente no primeiro clique. Medido em
+produção (cliente 002025): 5 s para anexo recente, 14 s para anexo de 2022, 6 s repetindo o mesmo
+(sem cache). O tempo era da tela do portal do CIGAM (pesquisa ~4-5 s + ~4 s por página de rolagem),
+não do arquivo. Agora a função `cigam-acompanhamentos` prepara o portal em segundo plano quando a
+lista do cliente é aberta e guarda o mapa arquivo → link na tabela `cigam_portal_anexos` (migration
+`20261207150000`, só service_role). Resultado: ~1 s por anexo (inclusive antigos) com a lista aberta
+há alguns segundos; 7-11 s só no clique imediato. Detalhes e cuidados (cliente mais recente assume a
+sessão, nome do arquivo conferido) em `INTEGRACAO_CIGAM_ESTUDO.md`. Sem mudança de tela.
+
+### 08/12/2026 — selos do CIGAM na rota com acesso próprio
+
+- Pedido do usuário: rota em testes e ajustes, os selos (título vencido, dias sem comprar) podiam confundir.
+  Permissão nova `rotas.alertas_cigam` ("Alertas do CIGAM na rota"), só admin; os selos exigem ela **e** a
+  da ficha (`cigam_vendas`/`cigam_financeiro`), na tela (`App.jsx`) e no servidor (`cigam-acompanhamentos?alertas=`).
+  Migration `20261208120000_permissao_alertas_rota.sql`, aplicada por `db push` local: o workflow não aplicou
+  porque `20261207150000_cigam_portal_anexos.sql` estava no banco e fora do git (commitada nesta entrega).
+- Testado em 1920/1366/390 com o usuário demo: admin vê os selos; com exceção `rotas.alertas_cigam = false`
+  (criada e apagada no teste) os selos somem. Função republicada e conferida de novo (selos para admin).

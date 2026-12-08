@@ -116,6 +116,7 @@ async function aquecer() {
 /** Chamada à API com uma nova tentativa (login refeito) se a sessão expirou. */
 // O servidor do CIGAM recusa HTTP/2 em algumas respostas ("endpoint requires HTTP/1.1", ex.: cliente
 // sem acompanhamentos). Todas as chamadas à API vão em HTTP/1.1.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const http1 = Deno.createHttpClient({ http1: true, http2: false });
 
 async function api(caminho: string, corpo?: unknown): Promise<unknown> {
@@ -203,47 +204,151 @@ function desescapar(t: string) {
     .replace(/&amp;/g, "&");
 }
 
-/** Acha na página o link de download do anexo com esse nome. */
-function procurarAnexo(pagina: string, arquivo: string): string | null {
-  const re = /data-action="(\/portalrepresentante\/ge\/acompanhamento\/_DownloadAnexo\/[^"]+)"[^>]*>\s*<span title="([^"]+)"/g;
-  const alvo = arquivo.trim().normalize("NFC");
-  for (const m of pagina.matchAll(re)) if (desescapar(m[2]).trim().normalize("NFC") === alvo) return desescapar(m[1]);
+// ------------------------------------------------------------------ anexos (portal)
+// O portal só baixa um anexo pelo índice dele na lista carregada NA SESSÃO: pesquisa do cliente (~4 s)
+// + rolagem infinita (_ScrollAcompanhamento?page=N, ~4 s cada, 204 = acabou). Índice direto sem
+// carregar a página não funciona (testado 07/12/2026). Por isso:
+//   - ao abrir a lista de um cliente com anexos, a função já carrega o portal em segundo plano e
+//     guarda o mapa "arquivo -> link" em cigam_portal_anexos (a sessão do portal é compartilhada);
+//   - no clique, se o mapa daquele cliente está pronto, baixa direto (~40 ms no portal);
+//   - confere o nome que o portal devolve: se outra chamada trocou o cliente da sessão no meio,
+//     o nome não bate e a função recarrega a lista (nunca entrega o arquivo errado).
+type MapaAnexos = { cliente: string; mapa: Record<string, string>; pagina: number; completo: boolean; ocupado: number; em: number; parado?: boolean };
+const MAPA_VALIDO_MS = 15 * 60 * 1000;
+const RE_ANEXO = /data-action="(\/portalrepresentante\/ge\/acompanhamento\/_DownloadAnexo\/[^"]+)"[^>]*>\s*<span title="([^"]+)"/g;
+const chaveArquivo = (s: string) => desescapar(s).trim().normalize("NFC");
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function lerMapa(): Promise<MapaAnexos | null> {
+  const { data } = await admin().from("cigam_portal_anexos").select("*").eq("id", 1).maybeSingle();
+  return data ? {
+    cliente: data.cliente, mapa: data.mapa || {}, pagina: data.pagina, completo: data.completo,
+    ocupado: data.ocupado_ate ? new Date(data.ocupado_ate).getTime() : 0, em: new Date(data.atualizado_em).getTime(),
+  } : null;
+}
+
+async function gravarMapa(m: MapaAnexos) {
+  if (m.parado) return;   // outro cliente assumiu a sessão do portal
+  m.em = Date.now();
+  const { error } = await admin().from("cigam_portal_anexos").upsert({
+    id: 1, cliente: m.cliente, mapa: m.mapa, pagina: m.pagina, completo: m.completo,
+    ocupado_ate: m.ocupado > Date.now() ? new Date(m.ocupado).toISOString() : null, atualizado_em: new Date(m.em).toISOString(),
+  });
+  if (error) console.error("cigam_portal_anexos:", error.message);
+}
+
+/** O portal renova cookies na pesquisa/rolagem: grava para a outra instância usar a mesma sessão. */
+async function guardarCookies(s: Sessao, antes: string) {
+  if (cookies(s.jar) !== antes) await guardarSessao(s, false);
+}
+
+function coletar(html: string, m: MapaAnexos) {
+  for (const x of html.matchAll(RE_ANEXO)) m.mapa[chaveArquivo(x[2])] = desescapar(x[1]);
+}
+
+/** Rola a lista do portal a partir de m.pagina + 1 até achar `alvo` (ou até o fim, sem alvo). */
+async function rolar(s: Sessao, m: MapaAnexos, alvo?: string) {
+  for (let pg = m.pagina + 1; !m.completo && pg <= 30 && !(alvo && m.mapa[alvo]); pg++) {
+    // o cliente mais recente assume a sessão do portal: este preparo para (sem gravar por cima)
+    const atual = await lerMapa();
+    if (atual && atual.cliente !== m.cliente) { m.parado = true; return; }
+    m.ocupado = Date.now() + 30_000;
+    const antes = cookies(s.jar);
+    const p = await fetch(`${PORTAL}/ge/acompanhamento/_ScrollAcompanhamento/?page=${pg}&search=`, {
+      headers: { cookie: cookies(s.jar), "X-Requested-With": "XMLHttpRequest" }, redirect: "manual",
+    });
+    guardar(s.jar, p);
+    await guardarCookies(s, antes);
+    const html = p.status === 200 ? await p.text() : (await p.body?.cancel(), "");
+    if (!html.trim()) m.completo = true; else { coletar(html, m); m.pagina = pg; }
+    await gravarMapa(m);
+  }
+}
+
+/** Abre a pesquisa do cliente no portal (zera a lista da sessão) e rola até `alvo` (ou tudo). */
+async function carregarPortal(cliente: string, alvo?: string): Promise<{ s: Sessao; m: MapaAnexos } | null> {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const s = await obterSessao(tentativa > 0);
+    const m: MapaAnexos = { cliente, mapa: {}, pagina: 0, completo: false, ocupado: Date.now() + 30_000, em: Date.now() };
+    await gravarMapa(m);
+    const antes = cookies(s.jar);
+    const r = await fetch(`${PORTAL}/ge/acompanhamento/pesquisa/${cliente}`, { headers: { cookie: cookies(s.jar) }, redirect: "manual" });
+    guardar(s.jar, r);
+    await guardarCookies(s, antes);
+    if (r.status !== 200) { await r.body?.cancel(); continue; }   // sessão do portal expirou: login novo
+    coletar(await r.text(), m);
+    await gravarMapa(m);
+    await rolar(s, m, alvo);
+    m.ocupado = 0;
+    await gravarMapa(m);
+    return { s, m };
+  }
   return null;
 }
 
-/** Baixa um anexo pela tela do portal (abre a pesquisa do cliente e usa o link de download dela). */
+/** Prepara o portal para o cliente em segundo plano (chamado quando a lista dele é aberta). */
+/**
+ * Reserva o cliente na tabela ANTES de responder a lista (o clique que vier logo depois já encontra a
+ * reserva e espera o preparo, em vez de abrir uma segunda pesquisa na mesma sessão). Devolve o
+ * preparo para rodar em segundo plano, ou null se o mapa deste cliente já está pronto/em andamento.
+ */
+async function reservarAnexos(cliente: string): Promise<(() => Promise<void>) | null> {
+  const m = await lerMapa();
+  if (m && m.cliente === cliente && m.ocupado > Date.now()) return null;   // preparo deste cliente em andamento
+  if (m && m.cliente === cliente && m.completo && Date.now() - m.em < MAPA_VALIDO_MS) return null;
+  await gravarMapa({ cliente, mapa: {}, pagina: 0, completo: false, ocupado: Date.now() + 30_000, em: Date.now() });
+  return async () => {
+    try { await carregarPortal(cliente); } catch (e) { console.error("prepararAnexos:", (e as Error).message); }
+  };
+}
+
+/** Baixa pelo link; null se falhar ou se o portal devolver outro arquivo (sessão trocou de cliente). */
+async function entregar(s: Sessao, acao: string, arquivo: string, via: string): Promise<Response | null> {
+  const d = await fetch(BASE + acao, { headers: { cookie: cookies(s.jar) }, redirect: "manual" });
+  const cd = d.headers.get("Content-Disposition") || "";
+  const nome = cd.match(/filename\*=UTF-8''([^;]+)/i)?.[1] ?? cd.match(/filename="?([^";]+)"?/i)?.[1];
+  let nomeLimpo = nome;
+  try { if (nome) nomeLimpo = decodeURIComponent(nome); } catch { /* nome sem codificação */ }
+  if (!d.ok || !cd || (nomeLimpo && chaveArquivo(nomeLimpo) !== chaveArquivo(arquivo))) { await d.body?.cancel(); return null; }
+  return new Response(d.body, {
+    headers: {
+      ...cors,
+      "Content-Type": d.headers.get("Content-Type") || "application/octet-stream",
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(arquivo)}`,
+      "Cache-Control": "private, max-age=3600",
+      "X-Anexo-Via": via,   // mapa = link pronto; recarga = pesquisa no portal (diagnóstico)
+      "Access-Control-Expose-Headers": "X-Anexo-Via",
+    },
+  });
+}
+
 async function baixar(cliente: string, arquivo: string): Promise<Response> {
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
-    const s = await obterSessao(tentativa > 0);
-    const r = await fetch(`${PORTAL}/ge/acompanhamento/pesquisa/${cliente}`, { headers: { cookie: cookies(s.jar) }, redirect: "manual" });
-    guardar(s.jar, r);
-    if (r.status !== 200) { await r.body?.cancel(); continue; }
-    // A pesquisa mostra só os acompanhamentos mais recentes; os antigos vêm pela rolagem infinita
-    // (_ScrollAcompanhamento?page=N, 204 = acabou). Procura página a página até achar o arquivo.
-    let acao = procurarAnexo(await r.text(), arquivo);
-    for (let pg = 1; !acao && pg <= 30; pg++) {
-      const p = await fetch(`${PORTAL}/ge/acompanhamento/_ScrollAcompanhamento/?page=${pg}&search=`, {
-        headers: { cookie: cookies(s.jar), "X-Requested-With": "XMLHttpRequest" }, redirect: "manual",
-      });
-      guardar(s.jar, p);
-      if (p.status !== 200) { await p.body?.cancel(); break; }
-      const html = await p.text();
-      if (!html.trim()) break;
-      acao = procurarAnexo(html, arquivo);
-    }
-    if (!acao) return json({ error: "Anexo não encontrado no CIGAM." }, 404);
-    const d = await fetch(BASE + acao, { headers: { cookie: cookies(s.jar) } });
-    if (!d.ok) return json({ error: `CIGAM ${d.status} ao baixar o anexo.` }, 502);
-    return new Response(d.body, {
-      headers: {
-        ...cors,
-        "Content-Type": d.headers.get("Content-Type") || "application/octet-stream",
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(arquivo)}`,
-        "Cache-Control": "private, max-age=3600",
-      },
-    });
+  const alvo = chaveArquivo(arquivo);
+  let m = await lerMapa();
+  // preparo deste cliente em andamento (aberto junto com a lista): espera o link aparecer (até ~25 s)
+  for (let i = 0; m && m.cliente === cliente && m.ocupado > Date.now() && !m.mapa[alvo] && i < 25; i++) {
+    await dormir(1000);
+    m = await lerMapa();
   }
-  return json({ error: "CIGAM: sessão do portal não renovou." }, 502);
+  if (m && m.cliente === cliente && Date.now() - m.em < MAPA_VALIDO_MS) {
+    // sessão da tabela (o preparo pode ter rodado em outra instância e renovado os cookies)
+    const guardada = await lerSessaoGuardada();
+    if (guardada) sessao = guardada;
+    const s = await obterSessao();
+    if (!m.mapa[alvo] && !m.completo && m.ocupado <= Date.now()) { await rolar(s, m, alvo); m.ocupado = 0; await gravarMapa(m); }
+    if (m.mapa[alvo]) {
+      const r = await entregar(s, m.mapa[alvo], arquivo, "mapa");
+      if (r) { await gravarMapa(m); return r; }   // renova a validade do mapa
+    } else if (m.completo) {
+      return json({ error: "Anexo não encontrado no CIGAM." }, 404);
+    }
+  }
+  // do zero: abre a pesquisa do cliente e rola só até o arquivo
+  const c = await carregarPortal(cliente, alvo);
+  if (!c) return json({ error: "CIGAM: sessão do portal não renovou." }, 502);
+  const acao = c.m.mapa[alvo];
+  if (!acao) return json({ error: "Anexo não encontrado no CIGAM." }, 404);
+  return (await entregar(c.s, acao, arquivo, "recarga")) ?? json({ error: "O CIGAM não entregou o anexo. Tente de novo." }, 502);
 }
 
 // ------------------------------------------------------------------ ficha 360° (pedidos, notas, títulos)
@@ -602,13 +707,15 @@ async function alertas(req: Request, lista: string) {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
   });
-  const [{ data: vis }, { data: podeFin }, { data: podeVen }] = await Promise.all([
+  // Selos da rota têm acesso próprio (rotas.alertas_cigam, 08/12/2026), além do da ficha.
+  const [{ data: vis }, { data: podeFin }, { data: podeVen }, { data: podeAlertas }] = await Promise.all([
     sb.from("clientes").select("codigo_cliente").in("codigo_cliente", pedidos.flatMap(variantes)),
     sb.rpc("radar_pode", { p_codigo: "clientes.cigam_financeiro" }),
     sb.rpc("radar_pode", { p_codigo: "clientes.cigam_vendas" }),
+    sb.rpc("radar_pode", { p_codigo: "rotas.alertas_cigam" }),
   ]);
   const codigos = [...new Set((vis || []).map((c) => String(c.codigo_cliente).replace(/\D/g, "").padStart(6, "0")))];
-  if (!codigos.length || (podeFin !== true && podeVen !== true)) return { alertas: {} };
+  if (!codigos.length || podeAlertas !== true || (podeFin !== true && podeVen !== true)) return { alertas: {} };
 
   const em = `(${codigos.map((c) => `'${c}'`).join(",")})`;
   const hoje = new Date().toISOString().slice(0, 10);
@@ -688,7 +795,16 @@ servir(async (req) => {
 
     const arquivo = url.searchParams.get("arquivo");
     if (arquivo) return await baixar(cliente, arquivo);
-    return json({ cliente, acompanhamentos: await listar(cliente) });
+    const acompanhamentos = await listar(cliente);
+    // tem anexo: já deixa o portal pronto para o clique (download direto em vez de ~5 a 15 s)
+    if (acompanhamentos.some((a) => a.anexos.length)) {
+      const preparo = await reservarAnexos(cliente).catch(() => null);
+      if (preparo) {
+        const p = preparo();
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(p);
+      }
+    }
+    return json({ cliente, acompanhamentos });
   } catch (e) {
     return json({ error: (e as Error).message }, (e as { status?: number }).status || 500);
   }
