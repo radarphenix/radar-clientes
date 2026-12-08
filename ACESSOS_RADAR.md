@@ -71,9 +71,10 @@ Migration: `20261124240000_bi_recebimentos_pagamentos.sql`.
 | `clientes.cigam_visao` | Aba Visão geral (indicadores, gráfico, pedidos em aberto, produtos); o quadro Financeiro dentro dela segue `cigam_financeiro`. O servidor libera pedidos/notas para o cálculo, mas as abas Pedidos/Notas seguem `cigam_vendas` | só admin |
 | `clientes.cigam_vendas` | Abas Pedidos e Notas na ficha do cliente; selo "dias sem comprar" na rota | só admin |
 | `clientes.cigam_financeiro` | Aba Financeiro (títulos a receber em aberto); selo "título vencido" na rota | só admin |
+| `rotas.alertas_cigam` | Selos do CIGAM na rota (título vencido, dias sem comprar). Desde 08/12/2026 os selos exigem esta permissão **e** a da ficha (`cigam_vendas` para dias sem comprar, `cigam_financeiro` para vencido), conferida no servidor. Separada a pedido do usuário: rota em testes, os selos podiam confundir | só admin |
 
 Conferidas no servidor pela função `cigam-acompanhamentos` (`radar_pode`), além da trava de cliente visível.
-Migration: `20261124220000_permissoes_ficha_cigam.sql`. Liberar para perfis ou pessoas em Administração → Acessos.
+Migrations: `20261124220000_permissoes_ficha_cigam.sql`, `20261208120000_permissao_alertas_rota.sql`. Liberar para perfis ou pessoas em Administração → Acessos.
 
 ## Dashboard: mostrar valores (25/11/2026)
 

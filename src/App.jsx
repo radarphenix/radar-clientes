@@ -7237,7 +7237,7 @@ function App() {
             permiteAvisoWhatsAppRotaGrupoAtual={
               permiteAvisoWhatsAppRotaGrupoAtual
             }
-            alertasCigamAtivos={pode("clientes.cigam_vendas") || pode("clientes.cigam_financeiro")}
+            alertasCigamAtivos={pode("rotas.alertas_cigam") && (pode("clientes.cigam_vendas") || pode("clientes.cigam_financeiro"))}
             ordenarRotaPorDistancia={ordenarRotaPorDistancia}
             filtroResponsavelRotas={filtroResponsavelRotas}
             setFiltroResponsavelRotas={setFiltroResponsavelRotas}
