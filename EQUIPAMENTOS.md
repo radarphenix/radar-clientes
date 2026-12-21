@@ -12,7 +12,8 @@ Não é o Cadastro de Máquinas (Comercial → Máquinas e medidas), que guarda 
 - Mandar para uma pessoa **não** pede confirmação de quem recebe.
 - Técnico cadastra. Ajustes, só admin.
 - **Sem grupo e subgrupo.** A mesma máquina se repete e só muda a série; por isso o cadastro sugere nomes parecidos.
-- Fotos desde a etapa 1.
+- Fotos **só da máquina e só no cadastro** (Nova ou Editar). Sem foto ao informar local, sem tipo de foto e sem cobrar foto da
+  plaqueta. O banco e a função ainda aceitam tipo e movimento, mas a tela não usa.
 
 ## Peças
 
@@ -62,5 +63,5 @@ ajustes; representante e qualidade nada. Outros perfis ou pessoas: Administraç�
 
 ## Próximas etapas
 
-2. Relatórios (local/pessoa, histórico, sem confirmação há X dias, garantia, sem foto; Excel e PDF) e ajustes (locais, baixa com motivo e foto).
+2. Relatórios (local/pessoa, histórico, sem confirmação há X dias, garantia, sem foto; Excel e PDF) e ajustes (locais, baixa com motivo).
 3. Etiqueta com QR Code e criação de grupos de usuários.

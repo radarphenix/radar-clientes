@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Image as Imagem, MapPin, User, X } from 'lucide-react'
-import { urlFoto, TIPOS_FOTO, enviarFotos, informarLocal } from './api'
+import { urlFoto, informarLocal } from './api'
 import { identificacao } from './textos'
 
 export function Foto({ id, alt = '' }) {
@@ -31,13 +31,13 @@ function FotoLocal({ arquivo }) {
 }
 
 /** Fotos escolhidas que ainda vão subir ao salvar. */
-export function EscolherFotos({ fotos, mudar, tipoPadrao = 'GERAL', disabled }) {
+export function EscolherFotos({ fotos, mudar, disabled }) {
   return (
     <div className="eq-escolher">
       <label className={`iq-btn sec eq-botao-foto ${disabled ? 'parado' : ''}`}>
         <Camera size={17} /> Foto
         <input type="file" accept="image/*" multiple disabled={disabled} onChange={(e) => {
-          const novas = [...e.target.files].map((arquivo) => ({ chave: Math.random().toString(36).slice(2), arquivo, tipo: tipoPadrao }))
+          const novas = [...e.target.files].map((arquivo) => ({ chave: Math.random().toString(36).slice(2), arquivo }))
           e.target.value = ''
           mudar([...fotos, ...novas])
         }} />
@@ -45,9 +45,6 @@ export function EscolherFotos({ fotos, mudar, tipoPadrao = 'GERAL', disabled }) 
       {fotos.map((f) => (
         <div className="eq-foto-nova" key={f.chave}>
           <FotoLocal arquivo={f.arquivo} />
-          <select className="iq-select" aria-label="Tipo da foto" disabled={disabled} value={f.tipo} onChange={(e) => mudar(fotos.map((x) => (x === f ? { ...f, tipo: e.target.value } : x)))}>
-            {TIPOS_FOTO.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select>
           <button type="button" className="iq-icone perigo" disabled={disabled} aria-label="Tirar foto da lista" onClick={() => mudar(fotos.filter((x) => x !== f))}><X size={16} /></button>
         </div>
       ))}
@@ -90,7 +87,6 @@ export function EscolherOnde({ valor, mudar, locais, pessoas }) {
 
 export function InformarLocal({ unidade, dados, usuarioId, fechar, pronto }) {
   const [onde, setOnde] = useState({ local_id: null, pessoa_id: null, informado_por: usuarioId, observacao: '' })
-  const [fotos, setFotos] = useState([])
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const ref = useRef(null)
@@ -98,9 +94,8 @@ export function InformarLocal({ unidade, dados, usuarioId, fechar, pronto }) {
   async function gravar(destino) {
     setErro(''); setSalvando(true)
     try {
-      const movimentoId = await informarLocal(unidade.id, destino)
-      const falhas = await enviarFotos(fotos, { equipamentoId: unidade.equipamento_id, unidadeId: unidade.id, movimentoId })
-      pronto(falhas.length ? `Local salvo, mas ${falhas.length} foto(s) não subiram: ${falhas[0].erro}` : 'Local atualizado.')
+      await informarLocal(unidade.id, destino)
+      pronto('Local atualizado.')
     } catch (e) { setErro(e.message); setSalvando(false) }
   }
   return (
@@ -113,7 +108,6 @@ export function InformarLocal({ unidade, dados, usuarioId, fechar, pronto }) {
       {!unidade.pessoaInativa && <button type="button" className="iq-btn sec eq-continua" disabled={salvando}
         onClick={() => gravar({ ...onde, local_id: unidade.local_id, pessoa_id: unidade.pessoa_id })}>Continua {unidade.local_id ? 'em' : 'com'} {unidade.onde}</button>}
       <EscolherOnde valor={onde} mudar={setOnde} locais={dados.locais} pessoas={dados.pessoas} />
-      <EscolherFotos fotos={fotos} mudar={setFotos} disabled={salvando} />
       <div className="eq-janela-rodape">
         <button type="button" className="iq-btn prim" disabled={salvando || (!onde.local_id && !onde.pessoa_id)} onClick={() => gravar(onde)}>{salvando ? 'Salvando...' : 'Confirmar'}</button>
       </div>

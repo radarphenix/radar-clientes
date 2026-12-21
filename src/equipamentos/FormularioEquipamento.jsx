@@ -54,7 +54,7 @@ export default function FormularioEquipamento({ dados, unidade, equipamentoInici
       const eq = existente ? { id: existente.id } : unidade ? { id: unidade.equipamento_id, ...e } : e
       const r = await salvar(eq, unidade ? { id: unidade.id, ...u } : u, nova ? onde : null)
       const falhas = await enviarFotos(fotos, { equipamentoId: r.equipamento_id, unidadeId: r.unidade_id })
-      const falha = falhas.length ? ` ${falhas.length} foto(s) não subiram (${falhas[0].erro}): envie de novo pela ficha.` : ''
+      const falha = falhas.length ? ` ${falhas.length} foto(s) não subiram (${falhas[0].erro}): toque em Editar para enviar de novo.` : ''
       setAlterado(false); aoAlterar(false)
       if (!continuar) { await salvou(r.unidade_id, `Máquina salva.${falha}`); return }
       const novos = await salvou(null)
@@ -119,8 +119,7 @@ export default function FormularioEquipamento({ dados, unidade, equipamentoInici
       </fieldset>
 
       <fieldset className="mq-bloco" disabled={salvando}>
-        <legend>Fotos</legend>
-        <p className="mq-dica">De preferência uma da máquina e uma da plaqueta com o número de série.</p>
+        <legend>Fotos da máquina</legend>
         <EscolherFotos fotos={fotos} mudar={(f) => { setFotos(f); setAlterado(true) }} disabled={salvando} />
       </fieldset>
 

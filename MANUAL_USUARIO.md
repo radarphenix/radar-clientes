@@ -1538,12 +1538,12 @@ pessoas podem ser liberadas em Administração > Acessos. As máquinas dos clien
 ### Pesquisar
 
 Digite nome, fabricante, modelo, série ou plaqueta (aceita pequenos erros de digitação) ou filtre pelo local. Os botões ao lado mostram as
-que estão em manutenção, sem foto da plaqueta ou com um usuário desativado.
+que estão em manutenção, sem foto ou com um usuário desativado.
 
 ### Cadastrar
 
 1. **Nova** e digite o nome. Se a máquina já existir, toque nela na lista de parecidas: só falta o número de série.
-2. Informe a série, tire as fotos e escolha onde está e quem informou.
+2. Informe a série, tire a foto da máquina e escolha onde está e quem informou.
 3. **Salvar**, ou **Salvar e informar outra série** para cadastrar várias iguais em seguida.
 
 Máquina sem série: desmarque **Controla número de série**. Se a plaqueta ficar vazia, o Radar numera.
@@ -1551,9 +1551,10 @@ Máquina sem série: desmarque **Controla número de série**. Se a plaqueta fic
 ### Informar local
 
 Toque em **Informar local**, escolha Almoxarifado, Produção ou a pessoa e confirme. Se nada mudou, use **Continua em...**, que renova a
-data. **Quem informou** vem com o seu nome e pode ser trocado. A foto é opcional.
+data. **Quem informou** vem com o seu nome e pode ser trocado.
 
 ### Ficha
 
 Mostra o local atual, as fotos, os dados e o histórico completo. O histórico não pode ser alterado. Só administradores removem fotos.
-Se uma foto não subir, a máquina fica salva e o Radar avisa: envie a foto de novo pela ficha.
+Se uma foto não subir, a máquina fica salva e o Radar avisa: toque em **Editar** e envie a foto de novo. Também é por **Editar** que se
+inclui foto numa máquina já cadastrada.

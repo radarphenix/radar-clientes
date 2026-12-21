@@ -26,7 +26,6 @@
 .eq-botao-foto.parado { opacity: .4; }
 .eq-foto-nova { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--iq-borda); border-radius: 10px; }
 .eq-foto-nova .eq-foto { width: 52px; height: 52px; }
-.iq-raiz .eq-foto-nova .iq-select { width: 170px; }
 
 .eq-agora { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: var(--iq-azul-claro); color: var(--iq-azul); }
 .eq-agora > div { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
@@ -38,8 +37,6 @@
 .eq-galeria { display: flex; flex-wrap: wrap; gap: 10px; }
 .eq-raiz .eq-galeria button { display: flex; flex-direction: column; gap: 4px; width: 120px; font-size: 12px; color: var(--iq-sec); }
 .eq-galeria .eq-foto { width: 120px; height: 120px; }
-.eq-galeria.mini { margin-top: 6px; }
-.eq-raiz .eq-galeria.mini button, .eq-galeria.mini .eq-foto { width: 64px; height: 64px; }
 .eq-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px 16px; margin: 0; }
 .eq-dados dt { font-size: 12px; font-weight: 700; color: var(--iq-sec); }
 .eq-dados dd { margin: 2px 0 0; font-size: 14px; color: var(--iq-titulo); overflow-wrap: anywhere; white-space: pre-line; }

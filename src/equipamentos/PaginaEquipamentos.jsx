@@ -68,7 +68,7 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
     const t = busca.trim(), c = codigo(t)
     return dados.unidades
       .filter((u) => (!onde || chaveOnde(u) === onde)
-        && (!pendencia || (pendencia === 'manutencao' ? u.estado === 'MANUTENCAO' : pendencia === 'inativo' ? u.pessoaInativa : u.semFotoPlaqueta)))
+        && (!pendencia || (pendencia === 'manutencao' ? u.estado === 'MANUTENCAO' : pendencia === 'inativo' ? u.pessoaInativa : u.semFoto)))
       .map((u) => ({ u, n: !t ? 1 : codigo(u.numero_serie).includes(c) || codigo(u.plaqueta).includes(c) ? 2 : nota(t, u.equipamento) }))
       .filter((x) => x.n >= 0.5)
       .sort((a, b) => b.n - a.n || a.u.equipamento.descricao.localeCompare(b.u.equipamento.descricao, 'pt-BR') || identificacao(a.u).localeCompare(identificacao(b.u), 'pt-BR', { numeric: true }))
@@ -110,13 +110,13 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
       {(erro || aviso) && <div className="iq-raiz mq-raiz">{faixas}</div>}
       <FichaUnidade key={unidade.id} unidade={unidade} podeInformar={podeInformar} podeEditar={podeEditar} podeAjustar={podeAjustar}
         informar={setInformando} editar={() => abrir({ t: 'editar', id: unidade.id })} outra={() => abrir({ t: 'nova', eq: unidade.equipamento_id })}
-        recarregar={recarregar} avisar={setAviso} />
+        recarregar={recarregar} />
       <div className="iq-raiz mq-raiz eq-raiz">{janela}</div>
     </>
   }
 
   const conta = (f) => dados?.unidades.filter(f).length
-  const pendencias = [['manutencao', 'Em manutenção', conta((u) => u.estado === 'MANUTENCAO')], ['foto', 'Sem foto da plaqueta', conta((u) => u.semFotoPlaqueta)],
+  const pendencias = [['manutencao', 'Em manutenção', conta((u) => u.estado === 'MANUTENCAO')], ['foto', 'Sem foto', conta((u) => u.semFoto)],
     ['inativo', 'Com usuário desativado', conta((u) => u.pessoaInativa)]].filter((p) => p[2] || p[0] === pendencia)
   return (
     <div className="painel iq-raiz mq-raiz eq-raiz">

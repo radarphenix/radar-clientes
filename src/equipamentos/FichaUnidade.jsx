@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MapPin, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { historico, enviarFotos, removerFoto, urlFoto, nomeTipoFoto } from './api'
-import { EscolherFotos, Foto } from './Partes'
+import { historico, removerFoto, urlFoto } from './api'
+import { Foto } from './Partes'
 import { identificacao, fabricanteModelo, quando } from './textos'
 
 const data = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR') : '')
@@ -25,21 +25,19 @@ function FotoAmpliada({ foto, podeRemover, fechar, remover }) {
   return (
     <dialog ref={ref} className="eq-janela eq-ampliada" aria-label="Foto" onCancel={(e) => { e.preventDefault(); fechar() }}>
       <div className="eq-janela-topo">
-        <div><strong>{nomeTipoFoto(foto.tipo)}</strong><span>{[foto.criado_por_nome, quando(foto.criado_em)].filter(Boolean).join(' · ')}</span></div>
+        <div><strong>Foto da máquina</strong><span>{[foto.criado_por_nome, quando(foto.criado_em)].filter(Boolean).join(' · ')}</span></div>
         {podeRemover && <button type="button" className="iq-icone perigo" aria-label="Remover foto" onClick={remover}><Trash2 size={18} /></button>}
         <button type="button" className="iq-icone" aria-label="Fechar" onClick={fechar}><X size={20} /></button>
       </div>
-      {url ? <img src={url} alt={nomeTipoFoto(foto.tipo)} /> : <p className="mq-dica">{erro || 'Carregando a foto...'}</p>}
+      {url ? <img src={url} alt="Foto da máquina" /> : <p className="mq-dica">{erro || 'Carregando a foto...'}</p>}
     </dialog>
   )
 }
 
-export default function FichaUnidade({ unidade: u, podeInformar, podeEditar, podeAjustar, informar, editar, outra, recarregar, avisar }) {
+export default function FichaUnidade({ unidade: u, podeInformar, podeEditar, podeAjustar, informar, editar, outra, recarregar }) {
   const e = u.equipamento
   const [movimentos, setMovimentos] = useState(null)
   const [erro, setErro] = useState('')
-  const [novas, setNovas] = useState([])
-  const [enviando, setEnviando] = useState(false)
   const [ampliada, setAmpliada] = useState(null)
   useEffect(() => {   // u muda a cada releitura da lista: o histórico acompanha
     let vivo = true
@@ -47,15 +45,6 @@ export default function FichaUnidade({ unidade: u, podeInformar, podeEditar, pod
     return () => { vivo = false }
   }, [u])
 
-  async function subir() {
-    setEnviando(true); setErro('')
-    const falhas = await enviarFotos(novas, { equipamentoId: e.id, unidadeId: u.id })
-    setNovas(falhas)   // as que falharam ficam para tentar de novo
-    if (falhas.length) setErro(`${falhas.length} foto(s) não subiram: ${falhas[0].erro}`)
-    else avisar('Fotos salvas.')
-    await recarregar()
-    setEnviando(false)
-  }
   async function remover() {
     if (!window.confirm('Remover esta foto da ficha?')) return
     try { await removerFoto(ampliada.id); setAmpliada(null); await recarregar() } catch (x) { setAmpliada(null); setErro(x.message) }
@@ -85,12 +74,10 @@ export default function FichaUnidade({ unidade: u, podeInformar, podeEditar, pod
       </div>}
 
       <h3 className="mq-titulo-secao">Fotos</h3>
-      {u.semFotoPlaqueta && <p className="mq-dica">Falta a foto da plaqueta com o número de série.</p>}
+      {!fotos.length && <p className="mq-dica">Sem foto.{podeEditar ? ' Para incluir, toque em Editar.' : ''}</p>}
       <div className="eq-galeria">
-        {fotos.map((f) => <button type="button" key={f.id} onClick={() => setAmpliada(f)}><Foto id={f.id} alt="" /><span>{nomeTipoFoto(f.tipo)}</span></button>)}
+        {fotos.map((f) => <button type="button" key={f.id} aria-label="Ampliar foto" onClick={() => setAmpliada(f)}><Foto id={f.id} /></button>)}
       </div>
-      {podeEditar && <EscolherFotos fotos={novas} mudar={setNovas} tipoPadrao={u.semFotoPlaqueta ? 'PLAQUETA' : 'GERAL'} disabled={enviando} />}
-      {!!novas.length && <button type="button" className="iq-btn prim" disabled={enviando} onClick={subir}>{enviando ? 'Enviando...' : `Enviar ${novas.length} foto(s)`}</button>}
 
       <h3 className="mq-titulo-secao">Dados</h3>
       <dl className="eq-dados">{campos.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl>
@@ -98,18 +85,14 @@ export default function FichaUnidade({ unidade: u, podeInformar, podeEditar, pod
       <h3 className="mq-titulo-secao">Histórico</h3>
       {!movimentos ? <p className="mq-dica">Carregando...</p> : (
         <ol className="eq-historico">
-          {movimentos.map((m) => {
-            const doMovimento = u.fotos.filter((f) => f.movimento_id === m.id)
-            return (
-              <li key={m.id} className={m.tipo.toLowerCase()}>
-                <div>{TITULO[m.tipo]?.(m)}</div>
-                <span>{quando(m.registrado_em)} · {m.informado_por_nome ? `informado por ${m.informado_por_nome}` : `por ${m.registrado_por_nome}`}
-                  {m.informado_por_nome && m.informado_por !== m.registrado_por ? `, registrado por ${m.registrado_por_nome}` : ''}</span>
-                {m.observacao && <em>{m.observacao}</em>}
-                {!!doMovimento.length && <div className="eq-galeria mini">{doMovimento.map((f) => <button type="button" key={f.id} aria-label="Ampliar foto" onClick={() => setAmpliada(f)}><Foto id={f.id} /></button>)}</div>}
-              </li>
-            )
-          })}
+          {movimentos.map((m) => (
+            <li key={m.id} className={m.tipo.toLowerCase()}>
+              <div>{TITULO[m.tipo]?.(m)}</div>
+              <span>{quando(m.registrado_em)} · {m.informado_por_nome ? `informado por ${m.informado_por_nome}` : `por ${m.registrado_por_nome}`}
+                {m.informado_por_nome && m.informado_por !== m.registrado_por ? `, registrado por ${m.registrado_por_nome}` : ''}</span>
+              {m.observacao && <em>{m.observacao}</em>}
+            </li>
+          ))}
         </ol>
       )}
       {ampliada && <FotoAmpliada foto={ampliada} podeRemover={podeAjustar} fechar={() => setAmpliada(null)} remover={remover} />}

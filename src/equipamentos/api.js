@@ -4,10 +4,7 @@ import { supabase, supabaseUrl, supabaseAnonKey } from '../supabaseClient'
 import { reduzirFoto } from '../inspecao/api'
 
 const FUNCAO = `${supabaseUrl}/functions/v1/equipamentos-arquivos`
-const CAMPOS_FOTO = 'id, equipamento_id, unidade_id, movimento_id, tipo, legenda, criado_por_nome, criado_em'
-
-export const TIPOS_FOTO = [['GERAL', 'Geral'], ['PLAQUETA', 'Plaqueta / nº de série'], ['ACESSORIO', 'Acessório'], ['DOCUMENTO', 'Documento'], ['DANO', 'Dano']]
-export const nomeTipoFoto = (t) => TIPOS_FOTO.find((x) => x[0] === t)?.[1] || t
+const CAMPOS_FOTO = 'id, equipamento_id, unidade_id, criado_por_nome, criado_em'
 
 function falhou(error) {
   if (!error) return
@@ -39,7 +36,7 @@ export async function carregar() {
   const porEq = new Map(equipamentos.map((e) => [e.id, e]))
   const porLocal = new Map(locais.data.map((l) => [l.id, l]))
   const porPessoa = new Map(pessoas.data.map((p) => [p.user_id, p]))
-  const capa = (lista) => (lista.find((f) => f.tipo === 'GERAL') || lista[0])?.id ?? null
+  const capa = (lista) => lista[0]?.id ?? null
   const deUnidade = new Map(), deEquipamento = new Map()
   for (const f of fotos) {
     const [m, k] = f.unidade_id ? [deUnidade, f.unidade_id] : [deEquipamento, f.equipamento_id]
@@ -57,7 +54,7 @@ export async function carregar() {
     const pessoa = porPessoa.get(u.pessoa_id)
     u.onde = u.local_id ? porLocal.get(u.local_id)?.nome || 'Local removido' : pessoa?.nome || 'Usuário removido'
     u.pessoaInativa = !!u.pessoa_id && !pessoa?.ativo
-    u.semFotoPlaqueta = !u.fotos.some((f) => f.tipo === 'PLAQUETA')
+    u.semFoto = !u.capa
   }
   return { equipamentos, unidades: lista, locais: locais.data.filter((l) => l.ativo), pessoas: pessoas.data.filter((p) => p.ativo) }
 }
@@ -91,13 +88,11 @@ async function cabecalhos() {
   return { Authorization: `Bearer ${session?.access_token}`, apikey: supabaseAnonKey }
 }
 
-async function enviarFoto({ equipamentoId, unidadeId, movimentoId, tipo, arquivo }) {
+async function enviarFoto({ equipamentoId, unidadeId, arquivo }) {
   const { blob, w, h } = await reduzirFoto(arquivo)
   const form = new FormData()
   form.append('equipamento_id', equipamentoId)
-  if (unidadeId) form.append('unidade_id', unidadeId)
-  if (movimentoId) form.append('movimento_id', movimentoId)
-  form.append('tipo', tipo)
+  form.append('unidade_id', unidadeId)
   form.append('largura', w); form.append('altura', h)
   form.append('arquivo', blob, 'foto.jpg')
   const r = await fetch(FUNCAO, { method: 'POST', headers: await cabecalhos(), body: form })
@@ -110,7 +105,7 @@ async function enviarFoto({ equipamentoId, unidadeId, movimentoId, tipo, arquivo
 export async function enviarFotos(lista, destino) {
   const falhas = []
   for (const f of lista) {
-    try { await enviarFoto({ ...destino, tipo: f.tipo, arquivo: f.arquivo }) } catch (e) { falhas.push({ ...f, erro: e.message }) }
+    try { await enviarFoto({ ...destino, arquivo: f.arquivo }) } catch (e) { falhas.push({ ...f, erro: e.message }) }
   }
   return falhas
 }
