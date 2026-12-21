@@ -89,6 +89,17 @@ Testado em 25/11/2026 com o usuário demo trocado temporariamente para represent
 carteira), 0 R$ sem a permissão e valores com a exceção liberada; perfil restaurado ao final.
 Migration: `20261125120000_permissao_dashboard_valores.sql`.
 
+## Equipamentos (21/12/2026)
+
+| Código | O que libera | Padrão |
+|---|---|---|
+| `equipamentos` | Menu Patrimônio → Equipamentos: pesquisa, ficha, fotos e histórico | admin e técnico |
+| `equipamentos.informar` | Informar onde a máquina está | admin e técnico |
+| `equipamentos.editar` | Cadastrar, editar e enviar fotos | admin e técnico |
+| `equipamentos.ajustes` | Remover fotos (próxima etapa: locais e baixa) | só admin |
+
+Migration: `20261221120000_equipamentos.sql`. Gravação só pelas funções `equipamentos_*`. Ver `EQUIPAMENTOS.md`.
+
 ## Teste automático (25/11/2026)
 
 `npm run testar:acessos` roda `scripts/testar-acessos.mjs`: para cada usuário ativo simula a sessão dele dentro do banco

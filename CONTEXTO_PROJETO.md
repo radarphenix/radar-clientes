@@ -1,5 +1,10 @@
 # CONTEXTO_PROJETO
 
+## Equipamentos da Phenix (2026-12-21)
+
+- Menu novo **Patrimônio → Equipamentos**: cadastro com número de série, fotos, onde está e quem informou, com histórico. Só no Radar
+  (sem CIGAM). Decisões, regras, implantação e próximas etapas em `EQUIPAMENTOS.md`. Publicado em 21/12/2026.
+
 ## Acompanhamentos do CIGAM no Radar (2026-11-24)
 
 - **Ficha do cliente (03/12/2026)**: os botões Acomp. e Histórico viraram um só, **Ficha** (card de cliente e Cliente atual da rota).

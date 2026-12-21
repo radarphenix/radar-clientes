@@ -78,12 +78,14 @@ import {
   ShieldCheck,
   LogIn,
   Ruler,
+  Wrench,
 } from "lucide-react";
 
 // Páginas carregadas só quando abertas: não pesam no Radar de quem não usa.
 const PaginaInspecao = lazy(() => import("./inspecao/PaginaInspecao.jsx"));
 const AcessosRadar = lazy(() => import("./AcessosRadar.jsx"));
 const PaginaMaquinas = lazy(() => import("./maquinas/PaginaMaquinas.jsx"));
+const PaginaEquipamentos = lazy(() => import("./equipamentos/PaginaEquipamentos.jsx"));
 import { erroDeRede, sessaoGuardada, guardarPerfil, perfilGuardado, esquecerPerfil, limparCache } from "./offline";
 import { iniciarFila as iniciarFilaMaquinas, estadoFila as estadoFilaMaquinas } from "./maquinas/fila";
 
@@ -116,6 +118,7 @@ const TELAS_PERSISTIDAS = new Set([
   "inspecao",
   "acessos",
   "maquinas",
+  "equipamentos",
 ]);
 
 const FILTROS_PESQUISA_ROTAS_INICIAIS = {
@@ -598,6 +601,7 @@ function App() {
   // Máquinas e medidas: cliente vindo do botão na ficha; contador do menu volta para a pesquisa
   const [clienteMaquinas, setClienteMaquinas] = useState(null);
   const [irParaListaMaquinas, setIrParaListaMaquinas] = useState(0);
+  const [irParaListaEquipamentos, setIrParaListaEquipamentos] = useState(0);
   const [impressaoAtiva, setImpressaoAtiva] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [importando, setImportando] = useState(false);
@@ -653,6 +657,7 @@ function App() {
     rotas: false,
     gestaoAnalise: false,
     qualidade: false,
+    patrimonio: false,
     conta: false,
     administracao: false,
   });
@@ -5525,6 +5530,28 @@ function App() {
             </MenuGrupo>
           )}
 
+          {pode("equipamentos") && (
+            <MenuGrupo
+              titulo="Patrimônio"
+              icone={Wrench}
+              aberto={gruposMenuAbertos.patrimonio}
+              onToggle={() => alternarGrupoMenu("patrimonio")}
+            >
+              <button
+                type="button"
+                className={telaAtual === "equipamentos" ? "ativo" : ""}
+                onClick={() => {
+                  setTelaAtual("equipamentos");
+                  setIrParaListaEquipamentos((n) => n + 1);
+                  setMenuMobileAberto(false);
+                }}
+              >
+                <Wrench size={20} />
+                Equipamentos
+              </button>
+            </MenuGrupo>
+          )}
+
           <MenuGrupo
             titulo="Conta"
             icone={CircleUserRound}
@@ -5630,6 +5657,18 @@ function App() {
             podeAdmin={pode("administracao")}
             clienteInicial={clienteMaquinas}
             irParaLista={irParaListaMaquinas}
+          />
+        </Suspense>
+      )}
+
+      {telaAtual === "equipamentos" && pode("equipamentos") && (
+        <Suspense fallback={<div className="carregando-tela">Carregando Equipamentos...</div>}>
+          <PaginaEquipamentos
+            usuarioId={session?.user?.id}
+            podeInformar={pode("equipamentos.informar")}
+            podeEditar={pode("equipamentos.editar")}
+            podeAjustar={pode("equipamentos.ajustes")}
+            irParaLista={irParaListaEquipamentos}
           />
         </Suspense>
       )}

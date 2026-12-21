@@ -59,7 +59,7 @@ async function drive(caminho: string, init: RequestInit = {}, upload = false) {
   return r;
 }
 
-async function pasta(nome: string, pai: string | null): Promise<string> {
+export async function pasta(nome: string, pai: string | null): Promise<string> {
   const q = [`name='${nome.replace(/'/g, "\\'")}'`, "mimeType='application/vnd.google-apps.folder'", "trashed=false",
     pai ? `'${pai}' in parents` : "'root' in parents"].join(" and ");
   const lista = await (await drive(`/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
@@ -71,7 +71,7 @@ async function pasta(nome: string, pai: string | null): Promise<string> {
   return criada.id;
 }
 
-const limpo = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+export const limpo = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
 
 /** Pasta da inspeção no Drive: Inspecoes Radar/<ano>/<número> - <cliente>. Guardada em inspecoes.pasta_drive_id. */
 export async function pastaDaInspecao(sb: SupabaseClient, inspecaoId: string): Promise<string> {
