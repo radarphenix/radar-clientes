@@ -1558,3 +1558,14 @@ data. **Quem informou** vem com o seu nome e pode ser trocado.
 Mostra o local atual, as fotos, os dados e o histórico completo. O histórico não pode ser alterado. Só administradores removem fotos.
 Se uma foto não subir, a máquina fica salva e o Radar avisa: toque em **Editar** e envie a foto de novo. Também é por **Editar** que se
 inclui foto numa máquina já cadastrada.
+
+### Relatórios
+
+Botão **Relatórios**: por local ou pessoa, movimentações de um período, máquinas sem confirmação do local há mais de X dias, garantia a
+vencer, sem foto e baixadas. **Excel** e **PDF** saem com o que está na tela, todas as linhas.
+
+### Baixa e locais (administradores)
+
+- **Dar baixa**, na ficha: máquina vendida, perdida ou sucateada. O motivo é obrigatório. Ela sai da pesquisa, mas o histórico fica; o
+  filtro **Baixadas** a encontra, e **Reativar** desfaz.
+- **Locais**, na pesquisa: incluir, renomear ou desativar. Um local só é desativado quando não há mais máquinas nele.

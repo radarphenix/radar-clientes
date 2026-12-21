@@ -96,7 +96,7 @@ Migration: `20261125120000_permissao_dashboard_valores.sql`.
 | `equipamentos` | Menu Patrimônio → Equipamentos: pesquisa, ficha, fotos e histórico | admin e técnico |
 | `equipamentos.informar` | Informar onde a máquina está | admin e técnico |
 | `equipamentos.editar` | Cadastrar, editar e enviar fotos | admin e técnico |
-| `equipamentos.ajustes` | Remover fotos (próxima etapa: locais e baixa) | só admin |
+| `equipamentos.ajustes` | Dar baixa e reativar, cadastrar locais e remover fotos | só admin |
 
 Migration: `20261221120000_equipamentos.sql`. Gravação só pelas funções `equipamentos_*`. Ver `EQUIPAMENTOS.md`.
 

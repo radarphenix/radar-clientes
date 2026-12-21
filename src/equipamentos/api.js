@@ -2,6 +2,7 @@
 // equipamentos_* do banco, que cuidam do histórico e dos acessos. Contrato em ../../EQUIPAMENTOS.md.
 import { supabase, supabaseUrl, supabaseAnonKey } from '../supabaseClient'
 import { reduzirFoto } from '../inspecao/api'
+import { baixada } from './textos'
 
 const FUNCAO = `${supabaseUrl}/functions/v1/equipamentos-arquivos`
 const CAMPOS_FOTO = 'id, equipamento_id, unidade_id, criado_por_nome, criado_em'
@@ -48,15 +49,16 @@ export async function carregar() {
   const lista = unidades.filter((u) => porEq.has(u.equipamento_id))
   for (const u of lista) {
     u.equipamento = porEq.get(u.equipamento_id)
-    u.equipamento.quantidade++
+    if (!baixada(u)) u.equipamento.quantidade++
     u.fotos = deUnidade.get(u.id) || []
     u.capa = capa(u.fotos) ?? capa(u.equipamento.fotos)
     const pessoa = porPessoa.get(u.pessoa_id)
     u.onde = u.local_id ? porLocal.get(u.local_id)?.nome || 'Local removido' : pessoa?.nome || 'Usuário removido'
-    u.pessoaInativa = !!u.pessoa_id && !pessoa?.ativo
+    u.chaveOnde = u.local_id ? `l${u.local_id}` : `p${u.pessoa_id}`
+    u.pessoaInativa = !!u.pessoa_id && !pessoa?.ativo && !baixada(u)
     u.semFoto = !u.capa
   }
-  return { equipamentos, unidades: lista, locais: locais.data.filter((l) => l.ativo), pessoas: pessoas.data.filter((p) => p.ativo) }
+  return { equipamentos, unidades: lista, todosLocais: locais.data, locais: locais.data.filter((l) => l.ativo), pessoas: pessoas.data.filter((p) => p.ativo) }
 }
 
 export async function historico(unidadeId) {
@@ -75,6 +77,24 @@ export async function informarLocal(unidadeId, onde) {
   const { data, error } = await supabase.rpc('equipamentos_informar_local', { p_unidade: unidadeId, p_onde: onde })
   falhou(error)
   return data
+}
+
+/** Movimentações de um período (datas AAAA-MM-DD no horário de quem consulta), da mais nova para a mais antiga. */
+export async function movimentosDoPeriodo(de, ate) {
+  const fim = new Date(`${ate}T00:00:00`)
+  fim.setDate(fim.getDate() + 1)
+  const lista = await todas('equipamentos_movimentos', '*', (q) => q.gte('registrado_em', new Date(`${de}T00:00:00`).toISOString()).lt('registrado_em', fim.toISOString()))
+  return lista.reverse()
+}
+
+export async function baixar(unidadeId, sim, motivo) {
+  const { error } = await supabase.rpc('equipamentos_baixar', { p_unidade: unidadeId, p_baixar: sim, p_motivo: motivo })
+  falhou(error)
+}
+
+export async function salvarLocal(local) {
+  const { error } = await supabase.rpc('equipamentos_salvar_local', { p_local: local })
+  falhou(error)
 }
 
 export async function removerFoto(id) {

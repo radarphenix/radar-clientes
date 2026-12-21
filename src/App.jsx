@@ -5665,6 +5665,7 @@ function App() {
         <Suspense fallback={<div className="carregando-tela">Carregando Equipamentos...</div>}>
           <PaginaEquipamentos
             usuarioId={session?.user?.id}
+            usuarioNome={perfil?.nome || session?.user?.email || ""}
             podeInformar={pode("equipamentos.informar")}
             podeEditar={pode("equipamentos.editar")}
             podeAjustar={pode("equipamentos.ajustes")}

@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MapPin, Plus, Search, User, Wrench } from 'lucide-react'
+import { ClipboardList, MapPin, Plus, Search, User, Wrench } from 'lucide-react'
 import '../inspecao/inspecao.css'
 import '../maquinas/maquinas.css'
 import './equipamentos.css'
 import { carregar, problemaDrive } from './api'
 import { nota } from './parecidos'
 import { Foto, InformarLocal } from './Partes'
-import { identificacao, fabricanteModelo, quando } from './textos'
+import { baixada, identificacao, fabricanteModelo, quando } from './textos'
+import Locais from './Locais.jsx'
+import Relatorios from './Relatorios.jsx'
 import FormularioEquipamento from './FormularioEquipamento.jsx'
 import FichaUnidade from './FichaUnidade.jsx'
 import { definirGuardaSaida } from '../saidaProtegida'
 
 const codigo = (t) => String(t || '').replace(/\s/g, '').toUpperCase()
-const chaveOnde = (u) => (u.local_id ? `l${u.local_id}` : `p${u.pessoa_id}`)
 
-/** Patrimônio -> Equipamentos. Tela aberta (no histórico do navegador): null = pesquisa | {t:'nova', eq?} | {t:'ficha'|'editar', id}. */
-export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar, podeAjustar, irParaLista = 0 }) {
+const PENDENCIAS = [
+  ['manutencao', 'Em manutenção', (u) => u.estado === 'MANUTENCAO'],
+  ['foto', 'Sem foto', (u) => u.semFoto && !baixada(u)],
+  ['inativo', 'Com usuário desativado', (u) => u.pessoaInativa],
+  ['baixadas', 'Baixadas', baixada],
+]
+
+/** Patrimônio -> Equipamentos. Tela aberta (no histórico do navegador): null = pesquisa | {t:'nova', eq?} | {t:'ficha'|'editar', id} | {t:'relatorios'|'locais'}. */
+export default function PaginaEquipamentos({ usuarioId, usuarioNome, podeInformar, podeEditar, podeAjustar, irParaLista = 0 }) {
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [drive, setDrive] = useState('')
   const [busca, setBusca] = useState('')
   const [onde, setOnde] = useState('')
-  const [pendencia, setPendencia] = useState('')
+  const [pendenciaEscolhida, setPendencia] = useState('')
   const [informando, setInformando] = useState(null)
   const [tela, setTela] = useState(() => history.state?.equipamentoTela ?? null)
 
@@ -63,12 +71,14 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
   const abrir = (t) => { setAviso(''); history.pushState({ ...history.state, equipamentoTela: t }, ''); setTela(t) }
   const trocar = (t) => { history.replaceState({ ...history.state, equipamentoTela: t }, ''); setTela(t) }
 
+  const pendencias = useMemo(() => PENDENCIAS.map(([k, n, f]) => [k, n, dados?.unidades.filter(f).length || 0]).filter((p) => p[2]), [dados])
+  // resolvida a última pendência, o filtro se desliga sozinho em vez de deixar a lista vazia
+  const pendencia = pendencias.some((p) => p[0] === pendenciaEscolhida) ? pendenciaEscolhida : ''
   const visiveis = useMemo(() => {
     if (!dados) return []
-    const t = busca.trim(), c = codigo(t)
+    const t = busca.trim(), c = codigo(t), filtro = PENDENCIAS.find((p) => p[0] === pendencia)?.[2]
     return dados.unidades
-      .filter((u) => (!onde || chaveOnde(u) === onde)
-        && (!pendencia || (pendencia === 'manutencao' ? u.estado === 'MANUTENCAO' : pendencia === 'inativo' ? u.pessoaInativa : u.semFoto)))
+      .filter((u) => (!onde || u.chaveOnde === onde) && (filtro ? filtro(u) : !baixada(u)))
       .map((u) => ({ u, n: !t ? 1 : codigo(u.numero_serie).includes(c) || codigo(u.plaqueta).includes(c) ? 2 : nota(t, u.equipamento) }))
       .filter((x) => x.n >= 0.5)
       .sort((a, b) => b.n - a.n || a.u.equipamento.descricao.localeCompare(b.u.equipamento.descricao, 'pt-BR') || identificacao(a.u).localeCompare(identificacao(b.u), 'pt-BR', { numeric: true }))
@@ -77,7 +87,8 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
   const lugares = useMemo(() => {
     const m = new Map()
     for (const u of dados?.unidades || []) {
-      const k = chaveOnde(u)
+      if (baixada(u)) continue
+      const k = u.chaveOnde
       if (!m.has(k)) m.set(k, { k, nome: u.onde, pessoa: !!u.pessoa_id, n: 0 })
       m.get(k).n++
     }
@@ -93,7 +104,9 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
 
   if (tela && !dados) return <div className="painel iq-raiz mq-raiz eq-raiz">{faixas}{!erro && <p className="mq-dica">Carregando...</p>}</div>
   const unidade = tela?.id ? dados.unidades.find((u) => u.id === tela.id) : null
-  if (podeEditar && (tela?.t === 'nova' || (tela?.t === 'editar' && unidade))) {
+  if (tela?.t === 'relatorios') return <Relatorios dados={dados} lugares={lugares} usuario={usuarioNome} />
+  if (tela?.t === 'locais' && podeAjustar) return <Locais dados={dados} recarregar={recarregar} />
+  if (podeEditar && (tela?.t === 'nova' || (tela?.t === 'editar' && unidade && !baixada(unidade)))) {
     return <FormularioEquipamento key={`${tela.t}-${tela.id || tela.eq || ''}`} dados={dados} unidade={unidade} usuarioId={usuarioId} aoAlterar={aoAlterar}
       equipamentoInicial={tela.eq ? dados.equipamentos.find((e) => e.id === tela.eq) : null}
       fechar={() => history.back()}
@@ -105,7 +118,7 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
         return d
       }} />
   }
-  if (tela?.t === 'ficha' && unidade) {
+  if ((tela?.t === 'ficha' || tela?.t === 'editar') && unidade) {
     return <>
       {(erro || aviso) && <div className="iq-raiz mq-raiz">{faixas}</div>}
       <FichaUnidade key={unidade.id} unidade={unidade} podeInformar={podeInformar} podeEditar={podeEditar} podeAjustar={podeAjustar}
@@ -115,14 +128,14 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
     </>
   }
 
-  const conta = (f) => dados?.unidades.filter(f).length
-  const pendencias = [['manutencao', 'Em manutenção', conta((u) => u.estado === 'MANUTENCAO')], ['foto', 'Sem foto', conta((u) => u.semFoto)],
-    ['inativo', 'Com usuário desativado', conta((u) => u.pessoaInativa)]].filter((p) => p[2] || p[0] === pendencia)
+  const total = dados?.unidades.filter((u) => baixada(u) === (pendencia === 'baixadas')).length
   return (
     <div className="painel iq-raiz mq-raiz eq-raiz">
-      <div className="iq-secao-topo">
+      <div className="iq-secao-topo eq-topo">
         <span className="iq-secao-icone"><Wrench size={20} /></span>
         <div><h3>Equipamentos</h3><p>Máquinas da Phenix: onde estão e quem informou.</p></div>
+        {podeAjustar && <button type="button" className="iq-btn sec" disabled={!dados} onClick={() => abrir({ t: 'locais' })}><MapPin size={17} /> Locais</button>}
+        <button type="button" className="iq-btn sec" disabled={!dados} onClick={() => abrir({ t: 'relatorios' })}><ClipboardList size={17} /> Relatórios</button>
         {podeEditar && <button type="button" className="iq-btn prim" disabled={!dados} onClick={() => abrir({ t: 'nova' })}><Plus size={17} /> Nova</button>}
       </div>
       {faixas}
@@ -154,12 +167,12 @@ export default function PaginaEquipamentos({ usuarioId, podeInformar, podeEditar
                   {u.estado === 'MANUTENCAO' && <span className="mq-selo semvenda">Em manutenção</span>}
                 </span>
               </button>
-              {podeInformar && <button type="button" className="iq-btn sec peq eq-informar" onClick={() => setInformando(u)}><MapPin size={15} /> Informar local</button>}
+              {podeInformar && !baixada(u) && <button type="button" className="iq-btn sec peq eq-informar" onClick={() => setInformando(u)}><MapPin size={15} /> Informar local</button>}
             </article>
           ))}
         </div>
       )}
-      {dados && <p className="iq-rodape-lista">{visiveis.length} de {dados.unidades.length} máquina(s)</p>}
+      {dados && <p className="iq-rodape-lista">{visiveis.length} de {total} máquina(s)</p>}
       {janela}
     </div>
   )
