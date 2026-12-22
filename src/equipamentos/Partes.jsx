@@ -32,15 +32,21 @@ function FotoLocal({ arquivo }) {
 
 /** Fotos escolhidas que ainda vão subir ao salvar. */
 export function EscolherFotos({ fotos, mudar, disabled }) {
+  const incluir = (e) => {
+    const novas = [...e.target.files].map((arquivo) => ({ chave: Math.random().toString(36).slice(2), arquivo }))
+    e.target.value = ''
+    mudar([...fotos, ...novas])
+  }
+  // câmera em botão próprio: com "multiple" o Android/iPhone abre só a galeria (mesmo padrão da Inspeção)
   return (
     <div className="eq-escolher">
       <label className={`iq-btn sec eq-botao-foto ${disabled ? 'parado' : ''}`}>
-        <Camera size={17} /> Foto
-        <input type="file" accept="image/*" multiple disabled={disabled} onChange={(e) => {
-          const novas = [...e.target.files].map((arquivo) => ({ chave: Math.random().toString(36).slice(2), arquivo }))
-          e.target.value = ''
-          mudar([...fotos, ...novas])
-        }} />
+        <Camera size={17} /> Tirar foto
+        <input type="file" accept="image/*" capture="environment" disabled={disabled} onChange={incluir} />
+      </label>
+      <label className={`iq-btn sec eq-botao-foto ${disabled ? 'parado' : ''}`}>
+        <Imagem size={17} /> Galeria
+        <input type="file" accept="image/*" multiple disabled={disabled} onChange={incluir} />
       </label>
       {fotos.map((f) => (
         <div className="eq-foto-nova" key={f.chave}>
