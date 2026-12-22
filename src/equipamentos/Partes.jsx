@@ -64,10 +64,9 @@ function CameraDireta({ tirada, fechar }) {
           <div>
             <strong>A câmera está bloqueada para o Radar.</strong>
             <ol>
-              <li>Abra as <b>Configurações</b> do celular → <b>Aplicativos</b>.</li>
-              <li>Escolha o <b>Radar</b> (se estiver instalado) ou o navegador em que ele abre (<b>Chrome</b> ou <b>Samsung Internet</b>).</li>
-              <li><b>Permissões</b> → <b>Câmera</b> → <b>Permitir</b> (ou "Perguntar sempre").</li>
-              <li>Feche o Radar por completo e abra de novo.</li>
+              <li>No celular: <b>Configurações</b> → <b>Aplicativos</b> → <b>Chrome</b> ou <b>Samsung Internet</b> (o navegador que instalou o Radar) → <b>Permissões</b> → <b>Câmera</b> → <b>Permitir</b>.</li>
+              <li>No navegador: <b>Chrome</b>: ⋮ → Configurações → Configurações do site → Câmera. <b>Samsung Internet</b>: ☰ → Configurações → Sites e downloads → Permissões do site → Câmera. Libere <b>radarphenix.pages.dev</b>.</li>
+              <li>Feche o Radar por completo, abra de novo e, na pergunta da câmera, toque em <b>Permitir</b>.</li>
             </ol>
             <p>Enquanto isso, use o botão <b>Galeria</b>.</p>
           </div>
