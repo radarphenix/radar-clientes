@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Camera, Image as Imagem, MapPin, User, X } from 'lucide-react'
 import { urlFoto, informarLocal } from './api'
 import { identificacao } from './textos'
@@ -30,20 +31,65 @@ function FotoLocal({ arquivo }) {
   return <span className="eq-foto"><img ref={ref} alt="" /></span>
 }
 
+/** Câmera dentro do Radar (getUserMedia). O atributo "capture" do input é só dica e vários
+ *  navegadores (Samsung Internet, alguns Android, computador) o ignoram e abrem a galeria. */
+function CameraDireta({ tirada, fechar }) {
+  const video = useRef(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => {
+    let fluxo = null
+    let vivo = true
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } }, audio: false })
+      .then((f) => {
+        if (!vivo) { f.getTracks().forEach((t) => t.stop()); return }
+        fluxo = f
+        video.current.srcObject = f
+      })
+      .catch((e) => setErro(e?.name === 'NotAllowedError'
+        ? 'O navegador não liberou a câmera. Toque no cadeado da barra de endereço, permita a câmera e tente de novo.'
+        : 'Não foi possível abrir a câmera neste aparelho. Use o botão Galeria.'))
+    return () => { vivo = false; fluxo?.getTracks().forEach((t) => t.stop()) }
+  }, [])
+  const capturar = () => {
+    const v = video.current
+    if (!v?.videoWidth) return
+    const c = document.createElement('canvas')
+    c.width = v.videoWidth
+    c.height = v.videoHeight
+    c.getContext('2d').drawImage(v, 0, 0)
+    c.toBlob((b) => { if (b) tirada(new File([b], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' })) }, 'image/jpeg', 0.9)
+  }
+  return createPortal(
+    <div className="eq-camera" role="dialog" aria-modal="true" aria-label="Câmera">
+      {erro ? <p className="eq-camera-erro">{erro}</p> : <video ref={video} autoPlay playsInline muted />}
+      <div className="eq-camera-botoes">
+        {!erro && <button type="button" className="iq-btn prim grande" onClick={capturar}><Camera size={20} /> Capturar</button>}
+        <button type="button" className="iq-btn grande" onClick={fechar}><X size={20} /> Fechar</button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /** Fotos escolhidas que ainda vão subir ao salvar. */
 export function EscolherFotos({ fotos, mudar, disabled }) {
+  const [camera, setCamera] = useState(false)
+  const reserva = useRef(null)
+  const chave = () => Math.random().toString(36).slice(2)
   const incluir = (e) => {
-    const novas = [...e.target.files].map((arquivo) => ({ chave: Math.random().toString(36).slice(2), arquivo }))
+    const novas = [...e.target.files].map((arquivo) => ({ chave: chave(), arquivo }))
     e.target.value = ''
     mudar([...fotos, ...novas])
   }
-  // câmera em botão próprio: com "multiple" o Android/iPhone abre só a galeria (mesmo padrão da Inspeção)
+  const abrirCamera = () => {
+    if (navigator.mediaDevices?.getUserMedia && window.isSecureContext) setCamera(true)
+    else reserva.current.click()   // sem getUserMedia: tenta o input com capture
+  }
   return (
     <div className="eq-escolher">
-      <label className={`iq-btn sec eq-botao-foto ${disabled ? 'parado' : ''}`}>
-        <Camera size={17} /> Tirar foto
-        <input type="file" accept="image/*" capture="environment" disabled={disabled} onChange={incluir} />
-      </label>
+      <button type="button" className="iq-btn sec" disabled={disabled} onClick={abrirCamera}><Camera size={17} /> Tirar foto</button>
+      <input ref={reserva} type="file" accept="image/*" capture="environment" hidden onChange={incluir} />
+      {camera && <CameraDireta fechar={() => setCamera(false)} tirada={(arquivo) => { mudar([...fotos, { chave: chave(), arquivo }]); setCamera(false) }} />}
       <label className={`iq-btn sec eq-botao-foto ${disabled ? 'parado' : ''}`}>
         <Imagem size={17} /> Galeria
         <input type="file" accept="image/*" multiple disabled={disabled} onChange={incluir} />
