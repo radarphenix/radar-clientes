@@ -92,3 +92,10 @@
 .eq-camera-erro > div { max-width: 460px; text-align: left; line-height: 1.5; }
 .eq-camera-erro ol { padding-left: 22px; margin: 12px 0; }
 .eq-camera-erro li { margin-bottom: 8px; }
+
+/* Cadastro de várias séries de uma vez */
+.eq-lote { display: flex; flex-direction: column; gap: 12px; }
+.eq-lote-linha { border: 1px solid var(--iq-borda); border-radius: 12px; padding: 10px 12px; }
+.eq-lote-topo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.eq-lote-topo > strong { min-width: 22px; padding-bottom: 10px; color: var(--iq-azul); }
+.eq-lote-topo .mq-campo { flex: 1 1 180px; }

@@ -15,6 +15,7 @@ Não é o Cadastro de Máquinas (Comercial → Máquinas e medidas), que guarda 
 - Técnico cadastra. Ajustes, só admin.
 - **Sem grupo e subgrupo.** A mesma máquina se repete e só muda a série; por isso o cadastro sugere nomes parecidos.
 - **Câmera (22/12/2026):** "Tirar foto" abre a câmera dentro do Radar (`getUserMedia`, câmera traseira). O `capture` do input sozinho é ignorado no **Samsung** (abria a galeria; no Motorola funcionava). Sem `getUserMedia`, cai no input com `capture`. "Galeria" escolhe várias. Componente `EscolherFotos` em `src/equipamentos/Partes.jsx`, usado também por Peças.
+- **Várias séries de uma vez (22/12/2026):** no cadastro, a máquina é informada uma vez e cada série é uma linha da lista ("Adicionar outra série"; Enter na última série abre outra), **cada uma com suas fotos**. Compra, nota, garantia, estado, observações e local valem para todas. Grava uma unidade por linha (`equipamentos_salvar`, sem mudança no banco); se uma falhar, as gravadas saem da lista e a máquina passa a ser a existente. Série repetida na lista é barrada antes. Editar continua uma unidade por vez. Peças não mudam: são por quantidade, sem série.
 - Fotos **só da máquina e só no cadastro** (Nova ou Editar). Sem foto ao informar local, sem tipo de foto e sem cobrar foto da
   plaqueta. O banco e a função ainda aceitam tipo e movimento, mas a tela não usa.
 
