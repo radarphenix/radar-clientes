@@ -89,3 +89,6 @@
 .eq-camera video { flex: 1; width: 100%; min-height: 0; object-fit: contain; background: #000; }
 .eq-camera-botoes { display: flex; gap: 12px; justify-content: center; padding: 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); background: #111; }
 .eq-camera-erro { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; color: #fff; text-align: center; font-size: 17px; }
+.eq-camera-erro > div { max-width: 460px; text-align: left; line-height: 1.5; }
+.eq-camera-erro ol { padding-left: 22px; margin: 12px 0; }
+.eq-camera-erro li { margin-bottom: 8px; }

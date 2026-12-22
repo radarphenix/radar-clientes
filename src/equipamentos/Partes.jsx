@@ -45,9 +45,7 @@ function CameraDireta({ tirada, fechar }) {
         fluxo = f
         video.current.srcObject = f
       })
-      .catch((e) => setErro(e?.name === 'NotAllowedError'
-        ? 'O navegador não liberou a câmera. Toque no cadeado da barra de endereço, permita a câmera e tente de novo.'
-        : 'Não foi possível abrir a câmera neste aparelho. Use o botão Galeria.'))
+      .catch((e) => setErro(e?.name === 'NotAllowedError' ? 'bloqueada' : 'Não foi possível abrir a câmera neste aparelho. Use o botão Galeria.'))
     return () => { vivo = false; fluxo?.getTracks().forEach((t) => t.stop()) }
   }, [])
   const capturar = () => {
@@ -61,7 +59,20 @@ function CameraDireta({ tirada, fechar }) {
   }
   return createPortal(
     <div className="eq-camera" role="dialog" aria-modal="true" aria-label="Câmera">
-      {erro ? <p className="eq-camera-erro">{erro}</p> : <video ref={video} autoPlay playsInline muted />}
+      {erro === 'bloqueada' ? (
+        <div className="eq-camera-erro">
+          <div>
+            <strong>A câmera está bloqueada para o Radar.</strong>
+            <ol>
+              <li>Abra as <b>Configurações</b> do celular → <b>Aplicativos</b>.</li>
+              <li>Escolha o <b>Radar</b> (se estiver instalado) ou o navegador em que ele abre (<b>Chrome</b> ou <b>Samsung Internet</b>).</li>
+              <li><b>Permissões</b> → <b>Câmera</b> → <b>Permitir</b> (ou "Perguntar sempre").</li>
+              <li>Feche o Radar por completo e abra de novo.</li>
+            </ol>
+            <p>Enquanto isso, use o botão <b>Galeria</b>.</p>
+          </div>
+        </div>
+      ) : erro ? <p className="eq-camera-erro">{erro}</p> : <video ref={video} autoPlay playsInline muted />}
       <div className="eq-camera-botoes">
         {!erro && <button type="button" className="iq-btn prim grande" onClick={capturar}><Camera size={20} /> Capturar</button>}
         <button type="button" className="iq-btn grande" onClick={fechar}><X size={20} /> Fechar</button>
