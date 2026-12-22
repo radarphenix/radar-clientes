@@ -57,7 +57,7 @@ function FotoAmpliada({ foto, podeRemover, fechar, remover }) {
   return (
     <dialog ref={ref} className="eq-janela eq-ampliada" aria-label="Foto" onCancel={(e) => { e.preventDefault(); fechar() }}>
       <div className="eq-janela-topo">
-        <div><strong>Foto da peça</strong><span>{[foto.criado_por_nome, quando(foto.criado_em)].filter(Boolean).join(' · ')}</span></div>
+        <div><strong>{foto.serie_id ? 'Foto da série' : 'Foto da peça'}</strong><span>{[foto.criado_por_nome, quando(foto.criado_em)].filter(Boolean).join(' · ')}</span></div>
         {podeRemover && <button type="button" className="iq-icone perigo" aria-label="Remover foto" onClick={remover}><Trash2 size={18} /></button>}
         <button type="button" className="iq-icone" aria-label="Fechar" onClick={fechar}><X size={20} /></button>
       </div>
@@ -83,7 +83,7 @@ export default function FichaPeca({ peca: p, permissoes, movimentar, editar, rec
     try { await removerFoto(ampliada.id); setAmpliada(null); await recarregar() } catch (x) { setAmpliada(null); setErro(x.message) }
   }
   const campos = [['Código', p.codigo], ['Fabricante', p.fabricante], ['Referência / medida', p.referencia], ['Unidade', p.unidade],
-    ['Estoque mínimo', p.estoque_minimo || ''], ['Observações', p.observacoes]].filter((c) => c[1] !== '' && c[1] != null)
+    ['Estoque mínimo', p.estoque_minimo || ''], ['Número de série', p.controla_serie ? 'Controla' : ''], ['Observações', p.observacoes]].filter((c) => c[1] !== '' && c[1] != null)
 
   return (
     <div className="painel iq-raiz mq-raiz eq-raiz">
@@ -113,12 +113,29 @@ export default function FichaPeca({ peca: p, permissoes, movimentar, editar, rec
               {p.ativo && <span className="pc-saldo-acoes">
                 {podeMovimentar && <button type="button" className="iq-icone" aria-label={`Transferir de ${s.onde}`} title="Transferir" onClick={() => movimentar(p, 'TRANSFERENCIA', s.chave)}><ArrowLeftRight size={17} /></button>}
                 {podeMovimentar && <button type="button" className="iq-icone" aria-label={`Saída de ${s.onde}`} title="Saída / uso" onClick={() => movimentar(p, 'SAIDA', s.chave)}><Minus size={17} /></button>}
-                {podeAjustar && <button type="button" className="iq-icone" aria-label={`Ajustar ${s.onde}`} title="Ajuste por contagem" onClick={() => movimentar(p, 'AJUSTE', s.chave)}><Scale size={17} /></button>}
+                {podeAjustar && !p.controla_serie && <button type="button" className="iq-icone" aria-label={`Ajustar ${s.onde}`} title="Ajuste por contagem" onClick={() => movimentar(p, 'AJUSTE', s.chave)}><Scale size={17} /></button>}
               </span>}
             </li>
           ))}
         </ul>
       )}
+
+      {p.controla_serie && <>
+        <h3 className="mq-titulo-secao">Séries ({p.series.length})</h3>
+        {!p.series.length ? <p className="mq-dica">Nenhuma série{podeEditar && p.ativo ? '. Toque em Entrada para informar.' : '.'}</p> : (
+          <ul className="pc-series">
+            {p.series.map((s) => (
+              <li key={s.id}>
+                <div><strong>{s.numero_serie}</strong><span>{s.local_id ? <MapPin size={14} aria-hidden="true" /> : <User size={14} aria-hidden="true" />} {s.onde}</span></div>
+                <div className="pc-series-fotos">
+                  {s.fotos.map((f) => <button type="button" key={f.id} aria-label={`Ampliar foto da série ${s.numero_serie}`} onClick={() => setAmpliada(f)}><Foto id={f.id} ler={urlFoto} /></button>)}
+                  {!s.fotos.length && <span className="mq-dica">sem foto</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>}
 
       {(podeEditar || podeAjustar) && <div className="eq-acoes">
         {podeEditar && p.ativo && <button type="button" className="iq-btn sec" onClick={editar}><Pencil size={16} /> Editar</button>}
@@ -142,6 +159,7 @@ export default function FichaPeca({ peca: p, permissoes, movimentar, editar, rec
               <div>{TITULO[m.tipo]?.(m)}</div>
               <span>{quando(m.registrado_em)} · {m.informado_por_nome ? `informado por ${m.informado_por_nome}` : `por ${m.registrado_por_nome}`}
                 {m.informado_por_nome && m.informado_por !== m.registrado_por ? `, registrado por ${m.registrado_por_nome}` : ''}</span>
+              {m.series && <em>Série(s): {m.series}</em>}
               {m.observacao && <em>{m.observacao}</em>}
             </li>
           ))}

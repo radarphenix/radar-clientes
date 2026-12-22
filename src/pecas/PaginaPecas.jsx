@@ -78,7 +78,7 @@ export default function PaginaPecas({ usuarioId, usuarioNome, podeMovimentar, po
     const t = busca.trim(), c = codigo(t), filtro = PENDENCIAS.find((p) => p[0] === pendencia)?.[2]
     return dados.pecas
       .filter((p) => (!onde || p.saldos.some((s) => s.chave === onde)) && (filtro ? filtro(p) : p.ativo))
-      .map((p) => ({ p, n: !t ? 1 : codigo(p.codigo).includes(c) || codigo(p.referencia).includes(c) ? 2 : nota(t, { ...p, modelo: p.referencia }) }))
+      .map((p) => ({ p, n: !t ? 1 : codigo(p.codigo).includes(c) || codigo(p.referencia).includes(c) || (c.length >= 3 && p.series.some((s) => codigo(s.numero_serie).includes(c))) ? 2 : nota(t, { ...p, modelo: p.referencia }) }))
       .filter((x) => x.n >= 0.5)
       .sort((a, b) => b.n - a.n || a.p.descricao.localeCompare(b.p.descricao, 'pt-BR'))
       .map((x) => x.p)
@@ -132,7 +132,7 @@ export default function PaginaPecas({ usuarioId, usuarioNome, podeMovimentar, po
       {faixas}
       <div className="iq-filtros">
         <label className="iq-busca"><Search size={18} aria-hidden="true" />
-          <input type="search" className="iq-busca-campo" aria-label="Pesquisar" placeholder="Nome, código, fabricante ou referência" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+          <input type="search" className="iq-busca-campo" aria-label="Pesquisar" placeholder="Nome, código, fabricante, referência ou série" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         <select className="iq-select eq-filtro-onde" aria-label="Onde está" value={onde} onChange={(e) => setOnde(e.target.value)}>
           <option value="">Todos os locais</option>
           {lugares.map((l) => <option key={l.k} value={l.k}>{l.nome} ({l.n})</option>)}

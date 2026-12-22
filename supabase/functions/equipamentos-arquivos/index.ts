@@ -5,7 +5,7 @@ import { servir } from "../_shared/cors.ts";
 //   GET  ?foto=<id>   -> devolve a imagem (equipamentos, pelo RLS)
 //   GET  ?saude=1     -> { ok } da autorização do Drive (equipamentos.ajustes ou pecas.ajustes)
 // Pasta: Equipamentos Radar/<nº - nome>/<série ou plaqueta>.
-// Peças (PECAS.md), separadas: POST com peca_id (pecas.editar) -> pecas_fotos, pasta Peças Radar/<código - nome>;
+// Peças (PECAS.md), separadas: POST com peca_id [+ serie_id] (pecas.editar) -> pecas_fotos, pasta Peças Radar/<código - nome>[/<série>];
 //   GET ?peca_foto=<id> (pecas, pelo RLS).
 import { admin, baixarArquivo, cors, doUsuario, enviarArquivo, json, limpo, pasta, testarDrive } from "../_shared/inspecao.ts";
 
@@ -105,12 +105,21 @@ async function fotoPeca(eu: any, pode: (c: string) => Promise<boolean>, form: Fo
   if (!pc) return json({ error: "Peça não encontrada." }, 404);
   const { data: { user } } = await eu.auth.getUser();
   const { data: perfil } = await eu.from("perfis").select("nome").eq("user_id", user!.id).maybeSingle();
-  const pai = await pasta(limpo(`${pc.codigo || pc.id} - ${pc.descricao}`), await pasta("Peças Radar", null));
+  // série (peça com número de série): precisa ser desta peça; a foto vai para a subpasta da série
+  const serieId = inteiro(form.get("serie_id"));
+  let serie: { id: number; numero_serie: string } | null = null;
+  if (serieId) {
+    const { data: s } = await eu.from("pecas_series").select("id, numero_serie").eq("id", serieId).eq("peca_id", pc.id).maybeSingle();
+    if (!s) return json({ error: "Série não encontrada nesta peça." }, 404);
+    serie = s;
+  }
+  let pai = await pasta(limpo(`${pc.codigo || pc.id} - ${pc.descricao}`), await pasta("Peças Radar", null));
+  if (serie) pai = await pasta(limpo(serie.numero_serie), pai);
   const driveId = await enviarArquivo(pai, `${new Date().toISOString().replace(/\D/g, "").slice(0, 17)}.jpg`, "image/jpeg", bytes);
   const { data: foto, error } = await admin().from("pecas_fotos").insert({
-    peca_id: pc.id, drive_file_id: driveId, largura: inteiro(form.get("largura")), altura: inteiro(form.get("altura")),
+    peca_id: pc.id, serie_id: serie?.id ?? null, drive_file_id: driveId, largura: inteiro(form.get("largura")), altura: inteiro(form.get("altura")),
     tamanho_bytes: bytes.length, criado_por: user!.id, criado_por_nome: perfil?.nome ?? null,
-  }).select("id, peca_id, criado_por_nome, criado_em").single();
+  }).select("id, peca_id, serie_id, criado_por_nome, criado_em").single();
   if (error) throw new Error(error.message);
   return json({ foto });
 }

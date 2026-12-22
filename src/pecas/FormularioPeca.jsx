@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Save, X } from 'lucide-react'
-import { salvar, enviarFotos } from './api'
+import { salvar, enviarFotos, fotosDasSeries } from './api'
+import ListaSeries, { novaSerie, conferirSeries } from './ListaSeries'
 import { parecidos, normalizar } from '../equipamentos/parecidos'
 import { EscolherFotos, EscolherOnde } from '../equipamentos/Partes'
 import { UNIDADES, qtd } from './dadosPecas'
 
-const PECA = { codigo: '', descricao: '', fabricante: '', referencia: '', unidade: 'UN', estoque_minimo: '', observacoes: '' }
+const PECA = { codigo: '', descricao: '', fabricante: '', referencia: '', unidade: 'UN', estoque_minimo: '', observacoes: '', controla_serie: false }
 
 /** Cadastro (peca nula) ou edição. Peça parecida já cadastrada: abre a ficha dela para dar entrada, em vez de repetir. */
 export default function FormularioPeca({ dados, peca, usuarioId, fechar, salvou, abrirFicha, aoAlterar }) {
@@ -13,6 +14,7 @@ export default function FormularioPeca({ dados, peca, usuarioId, fechar, salvou,
   const [p, setP] = useState(() => Object.fromEntries(Object.keys(PECA).map((k) => [k, peca?.[k] ?? PECA[k]])))
   const [entrada, setEntrada] = useState({ quantidade: '', local_id: null, pessoa_id: null, informado_por: usuarioId, observacao: '' })
   const [fotos, setFotos] = useState([])
+  const [series, setSeries] = useState(() => [novaSerie()])
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [alterado, setAlterado] = useState(false)
@@ -33,8 +35,18 @@ export default function FormularioPeca({ dados, peca, usuarioId, fechar, salvou,
     ev.preventDefault(); setErro('')
     if (p.descricao.trim().length < 3) return setErro('Informe o nome da peça.')
     if (!nova && !p.codigo.trim()) return setErro('Informe o código.')
-    if (entrada.quantidade !== '' && (!Number.isInteger(Number(entrada.quantidade)) || qEntrada < 0)) return setErro('A quantidade precisa ser um número inteiro.')
-    if (qEntrada > 0 && !entrada.local_id && !entrada.pessoa_id) return setErro('Escolha onde está a quantidade inicial.')
+    let preenchidas = []
+    if (nova && p.controla_serie) {
+      const vazia = series.every((l) => !l.numero_serie.trim() && !l.fotos.length)
+      if (!vazia) {
+        const c = conferirSeries(series)
+        if (c.erro) return setErro(c.erro)
+        preenchidas = c.preenchidas
+        if (!entrada.local_id && !entrada.pessoa_id) return setErro('Escolha onde estão as séries.')
+      }
+    }
+    if (!p.controla_serie && entrada.quantidade !== '' && (!Number.isInteger(Number(entrada.quantidade)) || qEntrada < 0)) return setErro('A quantidade precisa ser um número inteiro.')
+    if (!p.controla_serie && qEntrada > 0 && !entrada.local_id && !entrada.pessoa_id) return setErro('Escolha onde está a quantidade inicial.')
     if (sugestoes[0]?.nota >= 0.85 && diferente !== texto) {
       setDiferente(texto)
       return setErro(`Já existe "${sugestoes[0].equipamento.descricao}". Se for a mesma, toque nela na lista e dê entrada na quantidade. Se for outra peça, clique em Salvar de novo.`)
@@ -42,10 +54,16 @@ export default function FormularioPeca({ dados, peca, usuarioId, fechar, salvou,
     setSalvando(true)
     try {
       const corpo = { ...p, estoque_minimo: Number(p.estoque_minimo) || 0, ...(nova ? {} : { id: peca.id }) }
-      const id = await salvar(corpo, nova && qEntrada > 0 ? { ...entrada, quantidade: qEntrada } : null)
+      const ent = !nova ? null
+        : p.controla_serie ? (preenchidas.length ? { ...entrada, series: preenchidas.map((l) => l.numero_serie.trim()) } : null)
+        : qEntrada > 0 ? { ...entrada, quantidade: qEntrada } : null
+      const id = await salvar(corpo, ent)
       const falhas = await enviarFotos(fotos, id)
+      const falhasSerie = await fotosDasSeries(id, preenchidas).catch((x) => [x.message])
       setAlterado(false); aoAlterar(false)
-      await salvou(id, `Peça salva.${falhas.length ? ` ${falhas.length} foto(s) não subiram (${falhas[0].erro}): toque em Editar para enviar de novo.` : ''}`)
+      await salvou(id, `Peça salva${preenchidas.length ? ` com ${preenchidas.length} série(s)` : ''}.`
+        + (falhas.length ? ` ${falhas.length} foto(s) da peça não subiram (${falhas[0].erro}): toque em Editar para enviar de novo.` : '')
+        + (falhasSerie.length ? ` Fotos não subiram nas séries: ${falhasSerie.join(', ')}.` : ''))
     } catch (x) { setErro(x.message); setSalvando(false) }
   }
 
@@ -76,15 +94,25 @@ export default function FormularioPeca({ dados, peca, usuarioId, fechar, salvou,
             <select className="iq-select" value={p.unidade} onChange={mudar('unidade')}>{Object.entries(UNIDADES).map(([k, [, plural]]) => <option key={k} value={k}>{k} ({plural})</option>)}</select></label>
           <label className="mq-campo"><span>Estoque mínimo</span><input type="number" inputMode="numeric" min="0" step="1" placeholder="0 = sem aviso" value={p.estoque_minimo} onChange={mudar('estoque_minimo')} /></label>
           <label className="mq-campo largo"><span>Observações</span><textarea rows={2} maxLength={4000} value={p.observacoes} onChange={mudar('observacoes')} /></label>
+          <label className="mq-marca largo"><input type="checkbox" checked={p.controla_serie} disabled={!nova && peca.total > 0}
+            onChange={(ev) => { setP({ ...p, controla_serie: ev.target.checked }); setAlterado(true) }} /> Controla número de série
+            {!nova && peca.total > 0 && <small> (para mudar, a peça precisa estar sem quantidade)</small>}</label>
         </div>
       </fieldset>
 
       <fieldset className="mq-bloco" disabled={salvando}>
-        <legend>Fotos da peça</legend>
+        <legend>{p.controla_serie ? 'Fotos gerais da peça (opcional)' : 'Fotos da peça'}</legend>
         <EscolherFotos fotos={fotos} mudar={(f) => { setFotos(f); setAlterado(true) }} disabled={salvando} />
       </fieldset>
 
-      {nova && <fieldset className="mq-bloco" disabled={salvando}>
+      {nova && p.controla_serie && <fieldset className="mq-bloco" disabled={salvando}>
+        <legend>Séries iniciais ({series.filter((l) => l.numero_serie.trim()).length}) · cada série com suas fotos</legend>
+        <p className="mq-dica">Opcional. Cada série conta 1 na quantidade. Deixe vazio para cadastrar sem nenhuma.</p>
+        <ListaSeries linhas={series} mudar={(l) => { setSeries(l); setAlterado(true) }} disabled={salvando} />
+        {series.some((l) => l.numero_serie.trim()) && <EscolherOnde valor={entrada} mudar={(o) => { setEntrada(o); setAlterado(true) }} locais={dados.locais} pessoas={dados.pessoas} titulo="Onde estão *" />}
+      </fieldset>}
+
+      {nova && !p.controla_serie && <fieldset className="mq-bloco" disabled={salvando}>
         <legend>Quantidade inicial</legend>
         <label className="mq-campo"><span>Quantidade</span><input type="number" inputMode="numeric" min="0" step="1" placeholder="0 = cadastra sem quantidade" value={entrada.quantidade}
           onChange={(e) => { setEntrada({ ...entrada, quantidade: e.target.value }); setAlterado(true) }} /></label>
