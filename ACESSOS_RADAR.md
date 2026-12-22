@@ -100,6 +100,15 @@ Migration: `20261125120000_permissao_dashboard_valores.sql`.
 
 Migration: `20261221120000_equipamentos.sql`. Gravação só pelas funções `equipamentos_*`. Ver `EQUIPAMENTOS.md`.
 
+| Código | O que libera | Padrão |
+|---|---|---|
+| `pecas` | Menu Patrimônio → Peças: pesquisa, quantidades, ficha, fotos e histórico | admin e técnico |
+| `pecas.movimentar` | Transferir e dar saída | admin e técnico |
+| `pecas.editar` | Cadastrar, editar, fotos e entrada | admin e técnico |
+| `pecas.ajustes` | Ajuste por contagem, inativar e reativar, remover fotos | só admin |
+
+Migration: `20261221200000_pecas.sql`. Gravação só pelas funções `pecas_*`. Ver `PECAS.md`. O menu Patrimônio aparece com `equipamentos` ou `pecas`.
+
 ## Teste automático (25/11/2026)
 
 `npm run testar:acessos` roda `scripts/testar-acessos.mjs`: para cada usuário ativo simula a sessão dele dentro do banco

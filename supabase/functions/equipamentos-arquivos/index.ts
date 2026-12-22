@@ -3,8 +3,10 @@ import { servir } from "../_shared/cors.ts";
 //   POST (multipart: equipamento_id, unidade_id?, movimento_id?, tipo, legenda?, largura?, altura?, arquivo) -> grava a foto
 //        foto de movimento: equipamentos.informar; as demais: equipamentos.editar
 //   GET  ?foto=<id>   -> devolve a imagem (equipamentos, pelo RLS)
-//   GET  ?saude=1     -> { ok } da autorização do Drive (equipamentos.ajustes)
+//   GET  ?saude=1     -> { ok } da autorização do Drive (equipamentos.ajustes ou pecas.ajustes)
 // Pasta: Equipamentos Radar/<nº - nome>/<série ou plaqueta>.
+// Peças (PECAS.md), separadas: POST com peca_id (pecas.editar) -> pecas_fotos, pasta Peças Radar/<código - nome>;
+//   GET ?peca_foto=<id> (pecas, pelo RLS).
 import { admin, baixarArquivo, cors, doUsuario, enviarArquivo, json, limpo, pasta, testarDrive } from "../_shared/inspecao.ts";
 
 const TIPOS = ["GERAL", "PLAQUETA", "ACESSORIO", "DOCUMENTO", "DANO"];
@@ -18,8 +20,16 @@ servir(async (req) => {
     const url = new URL(req.url);
 
     if (req.method === "GET" && url.searchParams.has("saude")) {
-      if (!(await pode("equipamentos.ajustes"))) return json({ error: "Sem acesso." }, 403);
+      if (!(await pode("equipamentos.ajustes")) && !(await pode("pecas.ajustes"))) return json({ error: "Sem acesso." }, 403);
       try { await testarDrive(); return json({ ok: true }); } catch (e) { return json({ ok: false, error: (e as Error).message }); }
+    }
+
+    if (req.method === "GET" && url.searchParams.has("peca_foto")) {
+      const { data: f } = await eu.from("pecas_fotos").select("drive_file_id").eq("id", inteiro(url.searchParams.get("peca_foto")) ?? 0)
+        .is("removida_em", null).maybeSingle();
+      if (!f) return json({ error: "Foto não encontrada." }, 404);
+      const r = await baixarArquivo(f.drive_file_id);
+      return new Response(r.body, { headers: { ...cors, "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } });
     }
 
     if (req.method === "GET") {
@@ -33,6 +43,7 @@ servir(async (req) => {
 
     if (req.method !== "POST") return json({ error: "Método não permitido." }, 405);
     const form = await req.formData();
+    if (form.has("peca_id")) return await fotoPeca(eu, pode, form);
     const equipamentoId = inteiro(form.get("equipamento_id")), unidadeId = inteiro(form.get("unidade_id")), movimentoId = inteiro(form.get("movimento_id"));
     if (!(await pode("equipamentos")) || !(await pode(movimentoId ? "equipamentos.informar" : "equipamentos.editar"))) {
       return json({ error: "Seu acesso não permite enviar fotos." }, 403);
@@ -75,3 +86,31 @@ servir(async (req) => {
     return json({ error: (e as Error).message }, 500);
   }
 });
+
+async function lerFoto(form: FormData): Promise<Uint8Array | Response> {
+  const arquivo = form.get("arquivo");
+  if (!(arquivo instanceof File)) return json({ error: "Arquivo não enviado." }, 400);
+  if (arquivo.size > 15 * 1024 * 1024) return json({ error: "Foto acima de 15 MB." }, 400);
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "Envie uma foto (JPEG)." }, 400);
+  return bytes;
+}
+
+// deno-lint-ignore no-explicit-any
+async function fotoPeca(eu: any, pode: (c: string) => Promise<boolean>, form: FormData) {
+  if (!(await pode("pecas")) || !(await pode("pecas.editar"))) return json({ error: "Seu acesso não permite enviar fotos." }, 403);
+  const bytes = await lerFoto(form);
+  if (bytes instanceof Response) return bytes;
+  const { data: pc } = await eu.from("pecas").select("id, codigo, descricao").eq("id", inteiro(form.get("peca_id")) ?? 0).maybeSingle();
+  if (!pc) return json({ error: "Peça não encontrada." }, 404);
+  const { data: { user } } = await eu.auth.getUser();
+  const { data: perfil } = await eu.from("perfis").select("nome").eq("user_id", user!.id).maybeSingle();
+  const pai = await pasta(limpo(`${pc.codigo || pc.id} - ${pc.descricao}`), await pasta("Peças Radar", null));
+  const driveId = await enviarArquivo(pai, `${new Date().toISOString().replace(/\D/g, "").slice(0, 17)}.jpg`, "image/jpeg", bytes);
+  const { data: foto, error } = await admin().from("pecas_fotos").insert({
+    peca_id: pc.id, drive_file_id: driveId, largura: inteiro(form.get("largura")), altura: inteiro(form.get("altura")),
+    tamanho_bytes: bytes.length, criado_por: user!.id, criado_por_nome: perfil?.nome ?? null,
+  }).select("id, peca_id, criado_por_nome, criado_em").single();
+  if (error) throw new Error(error.message);
+  return json({ foto });
+}

@@ -1568,4 +1568,43 @@ vencer, sem foto e baixadas. **Excel** e **PDF** saem com o que está na tela, t
 
 - **Dar baixa**, na ficha: máquina vendida, perdida ou sucateada. O motivo é obrigatório. Ela sai da pesquisa, mas o histórico fica; o
   filtro **Baixadas** a encontra, e **Reativar** desfaz.
-- **Locais**, na pesquisa: incluir, renomear ou desativar. Um local só é desativado quando não há mais máquinas nele.
+- **Locais**, na pesquisa: incluir, renomear ou desativar. Um local só é desativado quando não há mais máquinas nem peças nele.
+
+## 29. Peças (Patrimônio)
+
+Peças de reposição da Phenix (rotores, agulhas, correias...) contadas por **quantidade**: quantas há, onde estão e quem informou. Ficam
+separadas das máquinas e não têm número de série. Aparece para administradores e técnicos; outras pessoas podem ser liberadas em
+Administração > Acessos. Os locais são os mesmos de Equipamentos.
+
+### Pesquisar
+
+Digite nome, código, fabricante ou referência, ou filtre pelo local. O cartão mostra o total e onde estão. Os botões ao lado mostram as
+peças abaixo do mínimo, sem quantidade, sem foto, com usuário desativado e as inativas.
+
+### Cadastrar
+
+1. **Nova** e digite o nome. Se a peça já existir, toque nela na lista de parecidas: abre a ficha dela, e é só dar **Entrada**.
+2. Código (vazio, o Radar numera), fabricante, referência ou medida, unidade e **estoque mínimo** (0 = sem aviso). Tire a foto da peça.
+3. **Quantidade inicial**, se já houver, e onde ela está. **Salvar**.
+
+### Movimentar
+
+Na ficha, cada lugar tem três botões: **Transferir**, **Saída / uso** e **Ajuste**. O botão **Entrada** fica no total. Na lista, o botão
+**Movimentar** abre a mesma janela.
+
+- **Entrada**: chegaram peças. Escolha a quantidade e onde entram.
+- **Transferir**: escolha de onde sai, a quantidade (**Todas** preenche o total) e para onde vai. **Quem informou** vem com o seu nome.
+- **Saída / uso**: a peça foi usada ou descartada. Informe onde foi usada ou o motivo.
+- **Ajuste** (administradores): contagem. Informe a quantidade contada e o motivo; o histórico guarda a diferença.
+
+O Radar não deixa tirar mais do que há no lugar.
+
+### Ficha e relatórios
+
+A ficha mostra o total, onde estão, fotos, dados e o histórico completo, que não pode ser alterado. **Relatórios**: por local ou pessoa,
+peças e quantidade total, abaixo do mínimo, movimentações de um período, sem foto e inativas, em **Excel** ou **PDF**.
+
+### Inativar (administradores)
+
+Peça que não se usa mais: zere a quantidade (saída ou ajuste), toque em **Inativar** e informe o motivo. O filtro **Inativas** a encontra, e
+**Reativar** desfaz.

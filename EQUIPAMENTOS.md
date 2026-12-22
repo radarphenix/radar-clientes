@@ -3,6 +3,8 @@
 Controle das máquinas e equipamentos **da Phenix**: o que é, qual número de série, onde está, quem informou, fotos.
 Etapas 1 e 2 (relatórios, baixa e locais) publicadas em 21/12/2026.
 
+As **peças** (por quantidade, sem série) ficam em `PECAS.md`, separadas; só os locais são os mesmos.
+
 Não é o Cadastro de Máquinas (Comercial → Máquinas e medidas), que guarda as máquinas **dos clientes**.
 
 ## Decisões do usuário (21/12/2026)
@@ -44,7 +46,7 @@ onde está agora), `equipamentos_movimentos` (histórico), `equipamentos_fotos`,
   cadastro é salvo e a tela avisa. Remover (admin) só tira da ficha; a linha e o arquivo ficam.
 - **Baixa e reativação** (`equipamentos_baixar`, só ajustes): motivo obrigatório, tudo no histórico. Baixada sai da pesquisa e dos
   relatórios (menos o Baixadas), não muda de lugar nem é editada; um gatilho no banco impede dar baixa por outro caminho.
-- **Locais** (`equipamentos_salvar_local`, só ajustes): incluir, renomear, desativar. Local com máquina não é desativado.
+- **Locais** (`equipamentos_salvar_local`, só ajustes): incluir, renomear, desativar. Local com máquina ou peça não é desativado.
 - **Relatórios** (quem vê a tela): por local ou pessoa, movimentações por período, sem confirmação há X dias, garantia a vencer, sem
   foto, baixadas. Dias contados pelo calendário. A tela mostra 200 linhas; Excel e PDF, todas.
 - Precisa de internet (não tem a fila offline do Cadastro de Máquinas).

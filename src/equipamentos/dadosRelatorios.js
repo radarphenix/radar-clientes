@@ -43,16 +43,16 @@ export function montar(tipo, linhas, agora = Date.now()) {
   return { titulos: c.map((x) => x[0]), larguras: c.map((x) => x[2]), linhas: linhas.map((l) => c.map((x) => x[1](l, agora) ?? '')) }
 }
 
-const arquivo = (nome, ext) => `equipamentos-${nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${diaLocal(new Date())}.${ext}`
+const arquivo = (nome, ext, modulo) => `${modulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}-${nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${diaLocal(new Date())}.${ext}`
 
-export async function baixarExcel(nome, tabela) {
+export async function baixarExcel(nome, tabela, modulo = 'Equipamentos') {
   const XLSX = await import('xlsx')
   const aba = XLSX.utils.aoa_to_sheet([tabela.titulos, ...tabela.linhas])
   aba['!cols'] = tabela.titulos.map((t, i) => ({ wch: Math.min(60, Math.max(t.length, ...tabela.linhas.map((l) => String(l[i]).length)) + 2) }))
   aba['!autofilter'] = { ref: XLSX.utils.encode_range({ r: 0, c: 0 }, { r: tabela.linhas.length, c: tabela.titulos.length - 1 }) }
   const livro = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(livro, aba, nome.slice(0, 31))
-  XLSX.writeFile(livro, arquivo(nome, 'xlsx'))
+  XLSX.writeFile(livro, arquivo(nome, 'xlsx', modulo))
 }
 
 async function logo() {
@@ -62,7 +62,7 @@ async function logo() {
   return { url, proporcao: img.naturalHeight / img.naturalWidth }
 }
 
-export async function baixarPdf(nome, filtro, tabela, usuario) {
+export async function baixarPdf(nome, filtro, tabela, usuario, modulo = 'Equipamentos') {
   const { jsPDF } = await import('jspdf')
   const marca = await logo().catch(() => null)
   const pdf = new jsPDF({ unit: 'cm', format: 'a4', orientation: 'landscape' })
@@ -72,7 +72,7 @@ export async function baixarPdf(nome, filtro, tabela, usuario) {
   let y
   const topo = () => {
     if (marca) pdf.addImage(marca.url, 'PNG', ESQ, 0.8, 1.2 / marca.proporcao, 1.2)
-    pdf.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(14).text(limpo(`Equipamentos - ${nome}`), ESQ + LARG, 1.3, { align: 'right' })
+    pdf.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(14).text(limpo(`${modulo} - ${nome}`), ESQ + LARG, 1.3, { align: 'right' })
     pdf.setFont('helvetica', 'normal').setFontSize(9).text(limpo([filtro, `${tabela.linhas.length} linha(s)`].filter(Boolean).join(' - ')), ESQ + LARG, 1.9, { align: 'right' })
     y = 2.5
     pdf.setFillColor(0, 74, 173).rect(ESQ, y, LARG, 0.7, 'F').setTextColor(255, 255, 255).setFont('helvetica', 'bold').setFontSize(8)
@@ -96,5 +96,5 @@ export async function baixarPdf(nome, filtro, tabela, usuario) {
     pdf.setPage(i).setFontSize(8).setTextColor(100, 116, 139).text(limpo(`Emitido em ${quando(new Date())} por ${usuario}`), ESQ, 20.2)
     pdf.text(`Página ${i} de ${n}`, ESQ + LARG, 20.2, { align: 'right' })
   }
-  pdf.save(arquivo(nome, 'pdf'))
+  pdf.save(arquivo(nome, 'pdf', modulo))
 }

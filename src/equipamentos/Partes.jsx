@@ -3,7 +3,7 @@ import { Camera, Image as Imagem, MapPin, User, X } from 'lucide-react'
 import { urlFoto, informarLocal } from './api'
 import { identificacao } from './textos'
 
-export function Foto({ id, alt = '' }) {
+export function Foto({ id, alt = '', ler = urlFoto }) {
   const [lida, setLida] = useState({ id: null, url: '' })
   const ref = useRef(null)
   useEffect(() => {   // só baixa quando aparece na tela
@@ -12,11 +12,11 @@ export function Foto({ id, alt = '' }) {
     const obs = new IntersectionObserver((e) => {
       if (!e.some((x) => x.isIntersecting)) return
       obs.disconnect()
-      urlFoto(id).then((url) => vivo && setLida({ id, url })).catch(() => {})
+      ler(id).then((url) => vivo && setLida({ id, url })).catch(() => {})
     }, { rootMargin: '200px' })
     obs.observe(ref.current)
     return () => { vivo = false; obs.disconnect() }
-  }, [id])
+  }, [id, ler])
   return <span className="eq-foto" ref={ref}>{id && lida.id === id ? <img src={lida.url} alt={alt} /> : <Imagem size={22} aria-hidden="true" />}</span>
 }
 
@@ -53,12 +53,12 @@ export function EscolherFotos({ fotos, mudar, disabled }) {
 }
 
 /** Onde está (um toque) e quem informou. valor = { local_id, pessoa_id, informado_por, observacao } */
-export function EscolherOnde({ valor, mudar, locais, pessoas }) {
+export function EscolherOnde({ valor, mudar, locais, pessoas, titulo = 'Onde está *' }) {
   const [filtro, setFiltro] = useState('')
   const visiveis = pessoas.filter((p) => p.nome.toLowerCase().includes(filtro.trim().toLowerCase()))
   return (
     <div className="eq-onde">
-      <span className="mq-rotulo">Onde está *</span>
+      <span className="mq-rotulo">{titulo}</span>
       <div className="eq-opcoes">
         {locais.map((l) => (
           <button type="button" key={l.id} aria-pressed={valor.local_id === l.id} className={`eq-opcao ${valor.local_id === l.id ? 'ativo' : ''}`}

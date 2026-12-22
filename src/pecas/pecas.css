@@ -1,0 +1,16 @@
+/* Patrimônio -> Peças: o resto vem de equipamentos.css */
+.pc-saldos { margin: 0; padding: 0; list-style: none; }
+.pc-saldos li { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 4px; border-top: 1px solid var(--iq-borda); color: var(--iq-azul); }
+.pc-saldos li > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pc-saldos strong { color: var(--iq-titulo); overflow-wrap: anywhere; }
+.pc-saldos span { font-size: 13px; color: var(--iq-sec); }
+.pc-saldos li.pendente strong { color: var(--iq-vermelho); }
+.pc-qtd { min-width: 48px; font-size: 20px; text-align: right; color: var(--iq-titulo); }
+.pc-saldo-acoes { display: flex; gap: 2px; }
+.pc-tipos { margin: 4px 0 12px; }
+.pc-tudo { align-self: end; min-height: 42px; }
+@media (max-width: 640px) {
+  .pc-saldos li { flex-wrap: wrap; }
+  .pc-saldo-acoes { width: 100%; justify-content: flex-end; }
+}
+.eq-janela fieldset.mq-grade { border: 0; padding: 0; margin: 0; min-width: 0; }
