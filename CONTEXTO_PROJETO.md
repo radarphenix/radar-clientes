@@ -1,5 +1,12 @@
 # CONTEXTO_PROJETO
 
+## Peças da Phenix (2026-12-21)
+
+- Menu **Patrimônio → Peças**: peças de reposição (rotores, agulhas...) por **quantidade** em cada local ou pessoa, com entrada,
+  transferência, saída/uso, ajuste por contagem, estoque mínimo, fotos, histórico e relatórios em Excel/PDF. Só no Radar, sem CIGAM e
+  sem ligação com máquina; separada de Equipamentos (compartilha só os locais e a função de fotos). Decisões, regras e implantação em
+  `PECAS.md`. POP-EST-005. Publicado em 21/12/2026.
+
 ## Equipamentos da Phenix (2026-12-21)
 
 - Menu novo **Patrimônio → Equipamentos**: cadastro com número de série, fotos, onde está e quem informou, com histórico. Só no Radar
