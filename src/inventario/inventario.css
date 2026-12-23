@@ -49,3 +49,5 @@
 
 /* o que a busca pegou */
 .inv-grifo { background: #ffe066; color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+.inv-compl { font-weight: 500; color: #5b6b82; }
+.inv-semmat { border-style: dashed; }

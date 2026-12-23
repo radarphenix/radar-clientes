@@ -1618,6 +1618,7 @@ Menu **Treinamentos → Materiais** (por enquanto só administrador). Escolha a 
 Só para administradores. Escolha **Contagem 1, 2 ou C3** e quem está contando. No campo grande, digite o número que o conferente
 falar (material, pedido, lote, código do cliente, medida como 4,20 ou 420, ou endereço P1-A-1): a peça aparece na hora.
 - **Conferido**: achou com a medida da foto. **Medir**: achou e informa a medida real. **Não achou**. **Desfazer** volta atrás.
+- **Definir material** (só em peça sem material, as das planilhas): escolhe o nome padrão do CIGAM; o nome antigo (ex. P.D) fica ao lado.
 - Lápis: corrige endereço, lote, cliente, pedido, medidas e observação (fica no histórico, ícone do relógio).
 - Nada encontrado: **Cadastrar peça não encontrada**, escolhendo o material do CIGAM pelo código ou nome.
 - **Filtros** (no celular, botão Filtros): categoria, endereço, situação (falta, conferidas, não achadas, divergentes C1 × C2,

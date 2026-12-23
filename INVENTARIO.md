@@ -21,7 +21,8 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
 - Gravação do app **só pelas funções** `inv_contar`, `inv_desfazer_contagem`, `inv_editar`, `inv_cadastrar`. O sync usa a service role.
 - Busca: código do material, pedido, lote, código do cliente, identificador (exato primeiro), medidas com tolerância de 1 cm
   (420 = 4,20 m), endereço e descrição. Endereço em ordem natural (P1-A-2 antes de P1-A-10), sem endereço no fim.
-- Editar: endereço, lote, cliente (código e nome), pedido, comprimento, largura, observação. Material e identificador não mudam.
+- Editar: endereço, lote, cliente (código e nome), pedido, comprimento, largura, observação. Material e identificador do CIGAM não mudam.
+- **Definir material** (23/12/2026, migration `20261224140000`): peça sem material e sem identificador (planilhas) ganha o nome padrão do CIGAM pela `inv_editar` (`cd_material`); a descrição vira a do material e o nome antigo vai para o complemento (até 60). O sync grava `CD_MATERIAL`, `ITEM_TEXTO` e `COMPLEMENTO` no Oracle (só sem `CD_ESPECIF1`).
 - Cadastrar: material da lista do CIGAM; fica só no inventário, `cadastrar_cigam = true`. O Radar **nunca** grava no CIGAM.
 - Desfazer contagem: quem conferiu ou `inventario.admin`.
 - Endereço editado fica só no inventário (levar ao Recebimento/Corte: ajuste posterior, decisão do usuário).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ClipboardCheck, History, Pencil, Plus, Search, Undo2, X } from 'lucide-react'
+import { Check, ClipboardCheck, History, Pencil, Plus, Search, Tag, Undo2, X } from 'lucide-react'
 import '../inspecao/inspecao.css'
 import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
@@ -157,7 +157,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
             return (
               <article key={i.id} className={`inv-item ${st.toLowerCase()} ${divergente(i) ? 'diverg' : ''}`}>
                 <div className="inv-item-texto">
-                  <strong><Trecho v={i.descricao} b={busca} /></strong>
+                  <strong><Trecho v={i.descricao} b={busca} />{!i.identificador && i.complemento && <small className="inv-compl"> · <Trecho v={i.complemento} b={busca} /></small>}</strong>
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
                   {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
@@ -171,6 +171,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                       <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => setJanela({ t: 'medir', item: i })}>Medir</button>
                       <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => conferir(i, false)}><X size={15} /> Não achou</button>
                     </>}
+                  {!i.cd_material && !i.identificador && <button type="button" className="iq-btn sec peq inv-semmat" onClick={() => setJanela({ t: 'material', item: i })}><Tag size={15} /> Definir material</button>}
                   <button type="button" className="iq-icone" aria-label="Editar" title="Editar endereço e dados" onClick={() => setJanela({ t: 'editar', item: i })}><Pencil size={17} /></button>
                   <button type="button" className="iq-icone" aria-label="Histórico" title="Histórico" onClick={() => setJanela({ t: 'hist', item: i })}><History size={17} /></button>
                 </div>}
@@ -185,6 +186,8 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         salvar={(m) => acao(janela.item, () => contar({ item_id: janela.item.id, nr, achou: true, contado_por: contadoPor, ...m }), `Conferida com medida (C${nr}): ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'editar' && <JanelaEditar item={janela.item} fechar={() => setJanela(null)}
         salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Dados atualizados: ${janela.item.descricao}`).then(() => setJanela(null))} />}
+      {janela?.t === 'material' && <JanelaMaterial item={janela.item} fechar={() => setJanela(null)}
+        salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Material definido: ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'hist' && <JanelaHistorico item={janela.item} fechar={() => setJanela(null)} />}
       {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
         salvar={(p) => acao(null, () => cadastrar({ inventario_id: invId, ...p }), 'Peça cadastrada no inventário (marcada "cadastrar no CIGAM").').then(() => { setJanela(null); limpar() })} />}
@@ -242,7 +245,7 @@ function JanelaEditar({ item, fechar, salvar }) {
           {EDITAVEIS.map(([k, r]) => <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} autoFocus={k === 'endereco'}
             inputMode={k === 'comprimento' || k === 'largura' ? 'decimal' : undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
         </fieldset>
-        <p className="mq-dica">Material e identificador do CIGAM não mudam. Se for outro material, cadastre a peça e marque esta como não achada.</p>
+        <p className="mq-dica">{item.identificador ? 'Material e identificador do CIGAM não mudam. Se for outro material, cadastre a peça e marque esta como não achada.' : 'Material: use “Definir material” na peça.'}</p>
         <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!mudou.length}>Salvar</button></div>
       </form>
     </Janela>
@@ -264,29 +267,18 @@ function JanelaHistorico({ item, fechar }) {
 function JanelaCadastro({ texto, categorias, categoria, fechar, salvar }) {
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
-  const [buscaMat, setBuscaMat] = useState('')
   const [mat, setMat] = useState(null)
   const [cat, setCat] = useState(categoria || '')
   const ehMedida = /^\d+([.,]\d+)?$/.test(String(texto || '').trim())
   const [v, setV] = useState({ lote: ehMedida ? '' : texto || '', cliente_codigo: '', cliente_nome: '', pedido: '', comprimento: '', largura: '', endereco: '', observacao: '' })
   useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
-  const achados = useMemo(() => {
-    const t = norm(buscaMat)
-    if (!lista || t.length < 2) return []
-    return lista.filter((m) => norm(m.cd_material).startsWith(t) || norm(m.descricao).includes(t)).slice(0, 30)
-  }, [lista, buscaMat])
   const pronto = mat && cat
   return (
     <Janela titulo="Cadastrar peça não encontrada" sub="Fica só no inventário, marcada “cadastrar no CIGAM”." fechar={fechar}>
       {erro && <div className="iq-alerta">{erro}</div>}
       <form onSubmit={(e) => { e.preventDefault(); if (pronto) salvar({ ...v, cd_material: mat.cd_material, categoria: cat }) }}>
         <fieldset className="mq-grade">
-          {mat ? <div className="mq-campo medio inv-cheio"><span>Material do CIGAM *</span>
-            <div className="inv-mat-escolhido"><b>{mat.cd_material}</b> {mat.descricao}<button type="button" className="iq-icone" aria-label="Trocar material" onClick={() => setMat(null)}><X size={16} /></button></div></div>
-            : <label className="mq-campo medio inv-cheio"><span>Material do CIGAM * (código ou nome)</span>
-              <input className="iq-select" autoFocus value={buscaMat} onChange={(e) => setBuscaMat(e.target.value)} placeholder={lista ? 'Digite 2 ou mais letras' : 'Carregando lista...'} />
-              {!!achados.length && <ul className="inv-mat-lista">{achados.map((m) => <li key={m.cd_material}><button type="button" onClick={() => setMat(m)}><b>{m.cd_material}</b> {m.descricao}{m.unidade ? ` (${m.unidade})` : ''}</button></li>)}</ul>}
-            </label>}
+          <EscolherMaterial lista={lista} mat={mat} setMat={setMat} />
           <label className="mq-campo medio"><span>Categoria *</span>
             <select className="iq-select" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="">Escolha</option>
@@ -321,4 +313,38 @@ function Medida({ i, b }) {
   if (i.tipo_contagem === 'PESO' || i.comprimento == null || i.largura == null) return <>{medidaTexto(i)}</>
   const g = (v) => (bateMedida(v, b) ? <mark className="inv-grifo">{num(v)}</mark> : num(v))
   return <>{g(i.comprimento)} × {g(i.largura)}{i.quantidade != null ? ` = ${num(i.quantidade)} m²` : ''}</>
+}
+
+// Material do CIGAM pelo código ou nome (cadastro e "Definir material").
+function EscolherMaterial({ lista, mat, setMat }) {
+  const [busca, setBusca] = useState('')
+  const achados = useMemo(() => {
+    const t = norm(busca)
+    if (!lista || t.length < 2) return []
+    return lista.filter((m) => norm(m.cd_material).startsWith(t) || norm(m.descricao).includes(t)).slice(0, 30)
+  }, [lista, busca])
+  return mat ? <div className="mq-campo medio inv-cheio"><span>Material do CIGAM *</span>
+    <div className="inv-mat-escolhido"><b>{mat.cd_material}</b> {mat.descricao}<button type="button" className="iq-icone" aria-label="Trocar material" onClick={() => setMat(null)}><X size={16} /></button></div></div>
+    : <label className="mq-campo medio inv-cheio"><span>Material do CIGAM * (código ou nome)</span>
+      <input className="iq-select" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={lista ? 'Digite 2 ou mais letras' : 'Carregando lista...'} />
+      {!!achados.length && <ul className="inv-mat-lista">{achados.map((m) => <li key={m.cd_material}><button type="button" onClick={() => setMat(m)}><b>{m.cd_material}</b> {m.descricao}{m.unidade ? ` (${m.unidade})` : ''}</button></li>)}</ul>}
+    </label>
+}
+
+// Nome padrão em peça sem material (planilhas antigas): pedido do usuário 23/12/2026.
+function JanelaMaterial({ item, fechar, salvar }) {
+  const [lista, setLista] = useState(null)
+  const [erro, setErro] = useState('')
+  const [mat, setMat] = useState(null)
+  useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
+  return (
+    <Janela titulo="Definir material" sub={`${item.descricao}${item.complemento ? ' · ' + item.complemento : ''} · ${medidaTexto(item)}`} fechar={fechar}>
+      {erro && <div className="iq-alerta">{erro}</div>}
+      <form onSubmit={(e) => { e.preventDefault(); if (mat) salvar({ cd_material: mat.cd_material }) }}>
+        <fieldset className="mq-grade"><EscolherMaterial lista={lista} mat={mat} setMat={setMat} /></fieldset>
+        <p className="mq-dica">A peça passa a ter o nome padrão do CIGAM. O nome atual ({item.descricao}) fica no complemento e no histórico.</p>
+        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!mat}>Salvar material</button></div>
+      </form>
+    </Janela>
+  )
 }
