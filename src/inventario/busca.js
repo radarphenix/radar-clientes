@@ -63,3 +63,25 @@ export function medidaTexto(i) {
   if (i.quantidade == null) return m
   return m ? `${m} = ${num(i.quantidade)} m²` : `${num(i.quantidade)} m²`
 }
+
+/** Campo de código bate com o texto (mesma regra da nota): serve para grifar o que a busca pegou. */
+export function bateCampo(valor, texto) {
+  const t = norm(texto), v = norm(valor)
+  if (!t || !v) return false
+  return v === t || v.replace(/^0+/, '') === t.replace(/^0+/, '') || v.startsWith(t) || (t.length >= 3 && v.includes(t))
+}
+
+export const bateMedida = (valor, texto) => valor != null && medidas(texto).some((m) => Math.abs(Number(valor) - m) <= 0.01)
+
+/** Posição [início, fim) do texto da busca dentro do valor, ignorando acento, espaço e maiúscula (ou null). */
+export function trecho(valor, texto) {
+  const t = norm(texto), s = String(valor ?? '')
+  if (t.length < 2 || !s) return null
+  let n = '', pos = []
+  for (let k = 0; k < s.length; k++) {
+    const c = norm(s[k])
+    for (const ch of c) { n += ch; pos.push(k) }
+  }
+  const i = n.indexOf(t)
+  return i < 0 ? null : [pos[i], pos[i + t.length - 1] + 1]
+}

@@ -5,7 +5,7 @@ import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
 import { cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
-import { chaveEndereco, divergente, medidaTexto, norm, nota, prateleira, situacao } from './busca'
+import { bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
 const SITUACOES = [
   ['FALTA', 'Falta conferir'],
@@ -157,11 +157,11 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
             return (
               <article key={i.id} className={`inv-item ${st.toLowerCase()} ${divergente(i) ? 'diverg' : ''}`}>
                 <div className="inv-item-texto">
-                  <strong>{i.descricao}</strong>
-                  <span>{[i.cd_material && `Mat. ${i.cd_material}`, i.identificador && `Ident. ${i.identificador}`, i.lote && `Lote ${i.lote}`].filter(Boolean).join(' · ')}</span>
-                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{[i.cliente_codigo && `Cliente ${i.cliente_codigo}`, i.cliente_nome, i.pedido && `Pedido ${i.pedido}`].filter(Boolean).join(' · ')}</span>}
-                  <span className="inv-medida">{medidaTexto(i)}</span>
-                  <span className="inv-end">{i.endereco || 'Sem endereço'} · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}</span>
+                  <strong><Trecho v={i.descricao} b={busca} /></strong>
+                  <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
+                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
+                  <span className="inv-medida"><Medida i={i} b={busca} /></span>
+                  <span className="inv-end"><Trecho v={i.endereco || 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}</span>
                   <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null && i.tipo_contagem !== 'PESO' ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') : ''}</b>)}</span>
                 </div>
                 {podeContar && aberto && <div className="inv-acoes">
@@ -301,4 +301,24 @@ function JanelaCadastro({ texto, categorias, categoria, fechar, salvar }) {
       </form>
     </Janela>
   )
+}
+
+// Grifa o que a busca pegou (pedido do usuário 23/12/2026: "o filtro pegou lote, grifar ele").
+const juntar = (partes) => partes.filter(Boolean).flatMap((p, k) => (k ? [' · ', p] : [p]))
+
+function CampoG({ rot, v, b }) {
+  return <>{rot} {bateCampo(v, b) ? <mark className="inv-grifo">{v}</mark> : v}</>
+}
+
+function Trecho({ v, b }) {
+  const r = trecho(v, b)
+  if (!r) return <>{v}</>
+  const s = String(v)
+  return <>{s.slice(0, r[0])}<mark className="inv-grifo">{s.slice(r[0], r[1])}</mark>{s.slice(r[1])}</>
+}
+
+function Medida({ i, b }) {
+  if (i.tipo_contagem === 'PESO' || i.comprimento == null || i.largura == null) return <>{medidaTexto(i)}</>
+  const g = (v) => (bateMedida(v, b) ? <mark className="inv-grifo">{num(v)}</mark> : num(v))
+  return <>{g(i.comprimento)} × {g(i.largura)}{i.quantidade != null ? ` = ${num(i.quantidade)} m²` : ''}</>
 }

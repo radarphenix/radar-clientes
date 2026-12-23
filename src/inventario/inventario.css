@@ -46,3 +46,6 @@
   .inv-filtros.aberto { display: flex; }
   .inv-busca input { font-size: 20px; min-height: 52px; }
 }
+
+/* o que a busca pegou */
+.inv-grifo { background: #ffe066; color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
