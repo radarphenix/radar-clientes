@@ -115,3 +115,11 @@ Migration: `20261221200000_pecas.sql`. Gravação só pelas funções `pecas_*`.
 (sem gravar nada) e confere o recorte por perfil. Rodar depois de toda mudança de RLS, permissão ou carteira.
 Alerta conhecido: cliente com letra no código (ex.: 03017A) casa com o código numérico equivalente (003017) e aparece
 para o representante dono do 003017.
+
+## Treinamentos (23/12/2026)
+
+| Código | O que libera | Padrão |
+|---|---|---|
+| `treinamentos` | Menu Treinamentos (manuais, fotos, vídeos no Drive), conferido na função `treinamentos-arquivos` | só admin |
+
+Migration: `20261223120000_treinamentos.sql`.

@@ -1608,3 +1608,7 @@ peças e quantidade total, abaixo do mínimo, movimentações de um período, se
 
 Peça que não se usa mais: zere a quantidade (saída ou ajuste), toque em **Inativar** e informe o motivo. O filtro **Inativas** a encontra, e
 **Reativar** desfaz.
+
+## 30. Treinamentos
+
+Menu **Treinamentos → Materiais** (por enquanto só administrador). Escolha a aba **Documentos**, **Fotos** ou **Vídeos** e toque no item para abrir; **Baixar** guarda uma cópia. Primeiro treinamento: Feltro com Emenda. POP-PCP-003.

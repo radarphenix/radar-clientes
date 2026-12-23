@@ -79,6 +79,7 @@ import {
   LogIn,
   Ruler,
   Wrench,
+  GraduationCap,
   Package,
 } from "lucide-react";
 
@@ -87,6 +88,7 @@ const PaginaInspecao = lazy(() => import("./inspecao/PaginaInspecao.jsx"));
 const AcessosRadar = lazy(() => import("./AcessosRadar.jsx"));
 const PaginaMaquinas = lazy(() => import("./maquinas/PaginaMaquinas.jsx"));
 const PaginaEquipamentos = lazy(() => import("./equipamentos/PaginaEquipamentos.jsx"));
+const PaginaTreinamentos = lazy(() => import("./treinamentos/PaginaTreinamentos.jsx"));
 const PaginaPecas = lazy(() => import("./pecas/PaginaPecas.jsx"));
 import { erroDeRede, sessaoGuardada, guardarPerfil, perfilGuardado, esquecerPerfil, limparCache } from "./offline";
 import { iniciarFila as iniciarFilaMaquinas, estadoFila as estadoFilaMaquinas } from "./maquinas/fila";
@@ -122,6 +124,7 @@ const TELAS_PERSISTIDAS = new Set([
   "maquinas",
   "equipamentos",
   "pecas",
+  "treinamentos",
 ]);
 
 const FILTROS_PESQUISA_ROTAS_INICIAIS = {
@@ -662,6 +665,7 @@ function App() {
     gestaoAnalise: false,
     qualidade: false,
     patrimonio: false,
+    treinamentos: false,
     conta: false,
     administracao: false,
   });
@@ -5570,6 +5574,27 @@ function App() {
             </MenuGrupo>
           )}
 
+          {pode("treinamentos") && (
+            <MenuGrupo
+              titulo="Treinamentos"
+              icone={GraduationCap}
+              aberto={gruposMenuAbertos.treinamentos}
+              onToggle={() => alternarGrupoMenu("treinamentos")}
+            >
+            <button
+              type="button"
+              className={telaAtual === "treinamentos" ? "ativo" : ""}
+              onClick={() => {
+                setTelaAtual("treinamentos");
+                setMenuMobileAberto(false);
+              }}
+            >
+              <GraduationCap size={20} />
+              Materiais
+            </button>
+            </MenuGrupo>
+          )}
+
           <MenuGrupo
             titulo="Conta"
             icone={CircleUserRound}
@@ -5702,6 +5727,12 @@ function App() {
             podeAjustar={pode("pecas.ajustes")}
             irParaLista={irParaListaPecas}
           />
+        </Suspense>
+      )}
+
+      {telaAtual === "treinamentos" && pode("treinamentos") && (
+        <Suspense fallback={<div className="carregando-tela">Carregando Treinamentos...</div>}>
+          <PaginaTreinamentos />
         </Suspense>
       )}
 

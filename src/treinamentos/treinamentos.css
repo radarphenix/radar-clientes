@@ -1,0 +1,30 @@
+.trein { padding: 16px; max-width: 1200px; margin: 0 auto; box-sizing: border-box; }
+.trein h2 { margin: 0 0 12px; }
+.trein h3 { margin: 8px 0 12px; }
+.trein-lista, .trein-abas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.trein-lista button, .trein-abas button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px;
+  border: 1px solid #cfd8e3; background: #fff; color: #1f2d3d; cursor: pointer; font-size: 15px;
+}
+.trein-lista button.ativo, .trein-abas button.ativo { background: #005c97; border-color: #005c97; color: #fff; }
+.trein-arquivos { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.trein-arquivos button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 8px;
+  border: 1px solid #e1e7ef; background: #fff; cursor: pointer; text-align: left; font-size: 15px; color: #1f2d3d;
+}
+.trein-arquivos button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trein-arquivos small { color: #6b7a8c; white-space: nowrap; }
+.trein-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.trein-mini { border: 1px solid #e1e7ef; border-radius: 8px; background: #fff; padding: 0; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+.trein-mini img, .trein-mini-vazia { width: 100%; aspect-ratio: 1; object-fit: cover; background: #eef2f6; display: block; }
+.trein-mini span { font-size: 12px; padding: 6px; color: #4a5a6c; text-align: left; overflow-wrap: anywhere; }
+.trein-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .75); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.trein-modal-caixa { background: #fff; border-radius: 10px; width: min(1000px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.trein-modal-topo { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #e1e7ef; }
+.trein-modal-topo strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trein-modal-topo button { border: 0; background: none; cursor: pointer; padding: 4px; }
+.trein-modal-caixa img, .trein-modal-caixa video { max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; align-self: center; background: #000; }
+.trein-modal-caixa iframe { width: 100%; height: calc(100vh - 140px); border: 0; }
+.trein-baixar { padding: 10px 12px; text-align: right; color: #005c97; }
+.trein-erro { color: #b42318; }
+.trein-carregando { padding: 20px; }
