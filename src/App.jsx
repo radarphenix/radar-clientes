@@ -90,6 +90,7 @@ const PaginaMaquinas = lazy(() => import("./maquinas/PaginaMaquinas.jsx"));
 const PaginaEquipamentos = lazy(() => import("./equipamentos/PaginaEquipamentos.jsx"));
 const PaginaTreinamentos = lazy(() => import("./treinamentos/PaginaTreinamentos.jsx"));
 const PaginaPecas = lazy(() => import("./pecas/PaginaPecas.jsx"));
+const PaginaInventario = lazy(() => import("./inventario/PaginaInventario.jsx"));
 import { erroDeRede, sessaoGuardada, guardarPerfil, perfilGuardado, esquecerPerfil, limparCache } from "./offline";
 import { iniciarFila as iniciarFilaMaquinas, estadoFila as estadoFilaMaquinas } from "./maquinas/fila";
 
@@ -124,6 +125,7 @@ const TELAS_PERSISTIDAS = new Set([
   "maquinas",
   "equipamentos",
   "pecas",
+  "inventario",
   "treinamentos",
 ]);
 
@@ -665,6 +667,7 @@ function App() {
     gestaoAnalise: false,
     qualidade: false,
     patrimonio: false,
+    estoque: false,
     treinamentos: false,
     conta: false,
     administracao: false,
@@ -5574,6 +5577,27 @@ function App() {
             </MenuGrupo>
           )}
 
+          {pode("inventario") && (
+            <MenuGrupo
+              titulo="Estoque"
+              icone={ClipboardCheck}
+              aberto={gruposMenuAbertos.estoque}
+              onToggle={() => alternarGrupoMenu("estoque")}
+            >
+              <button
+                type="button"
+                className={telaAtual === "inventario" ? "ativo" : ""}
+                onClick={() => {
+                  setTelaAtual("inventario");
+                  setMenuMobileAberto(false);
+                }}
+              >
+                <ClipboardCheck size={20} />
+                Inventário
+              </button>
+            </MenuGrupo>
+          )}
+
           {pode("treinamentos") && (
             <MenuGrupo
               titulo="Treinamentos"
@@ -5726,6 +5750,15 @@ function App() {
             podeEditar={pode("pecas.editar")}
             podeAjustar={pode("pecas.ajustes")}
             irParaLista={irParaListaPecas}
+          />
+        </Suspense>
+      )}
+
+      {telaAtual === "inventario" && pode("inventario") && (
+        <Suspense fallback={<div className="carregando-tela">Carregando Inventário...</div>}>
+          <PaginaInventario
+            usuarioNome={perfil?.nome || session?.user?.email || ""}
+            podeContar={pode("inventario.contar")}
           />
         </Suspense>
       )}

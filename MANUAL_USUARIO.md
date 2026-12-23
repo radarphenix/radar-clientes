@@ -1612,3 +1612,15 @@ Peça que não se usa mais: zere a quantidade (saída ou ajuste), toque em **Ina
 ## 30. Treinamentos
 
 Menu **Treinamentos → Materiais** (por enquanto só administrador). Escolha a aba **Documentos**, **Fotos** ou **Vídeos** e toque no item para abrir; **Baixar** guarda uma cópia. Primeiro treinamento: Feltro com Emenda. POP-PCP-003.
+
+## Estoque → Inventário (conferência rápida)
+
+Só para administradores. Escolha **Contagem 1, 2 ou C3** e quem está contando. No campo grande, digite o número que o conferente
+falar (material, pedido, lote, código do cliente, medida como 4,20 ou 420, ou endereço P1-A-1): a peça aparece na hora.
+- **Conferido**: achou com a medida da foto. **Medir**: achou e informa a medida real. **Não achou**. **Desfazer** volta atrás.
+- Lápis: corrige endereço, lote, cliente, pedido, medidas e observação (fica no histórico, ícone do relógio).
+- Nada encontrado: **Cadastrar peça não encontrada**, escolhendo o material do CIGAM pelo código ou nome.
+- **Filtros** (no celular, botão Filtros): categoria, endereço, situação (falta, conferidas, não achadas, divergentes C1 × C2,
+  chegaram após a abertura, cadastradas no Radar).
+Os dados vêm do inventário do Oracle pelo MWInventarioSync (de hora em hora); o que for conferido aqui aparece no MWInventario
+depois do sync.

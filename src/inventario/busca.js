@@ -1,0 +1,65 @@
+// Busca da conferência rápida: o conferente grita um número e o Radar acha a peça.
+// Procura em código do material, pedido, lote, código do cliente, identificador, endereço, descrição e nas medidas
+// (comprimento/largura com tolerância de 1 cm; "4,20", "4.2" e "420" (cm) valem 4,20 m).
+
+export const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toUpperCase()
+
+// ordem natural de endereço: P1-A-2 antes de P1-A-10
+export const chaveEndereco = (e) => (String(e || '').trim() ? norm(String(e).split(/[,;]/)[0]).replace(/\d+/g, (n) => n.padStart(8, '0')) : '\uffff')   // sem endereço no fim
+export const prateleira = (e) => { const p = String(e || '').split(/[,;]/)[0].trim().toUpperCase(); const i = p.indexOf('-'); return p ? (i > 0 ? p.slice(0, i) : p) : '' }
+
+function medidas(t) {
+  const s = String(t).trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(s)) return []
+  const v = Number(s)
+  const r = [v]
+  if (!s.includes('.') && v >= 20) r.push(v / 100)   // 420 = 4,20 m
+  return r
+}
+
+/** Nota da peça para o texto (0 = não bate). Exato > começa com > contém > medida. */
+export function nota(item, texto) {
+  const t = norm(texto)
+  if (!t) return 1
+  const campos = [item.cd_material, item.pedido, item.lote, item.cliente_codigo, item.identificador]
+  let n = 0
+  for (const c of campos) {
+    const v = norm(c)
+    if (!v) continue
+    if (v === t || v.replace(/^0+/, '') === t.replace(/^0+/, '')) n = Math.max(n, 10)
+    else if (v.startsWith(t)) n = Math.max(n, 6)
+    else if (t.length >= 3 && v.includes(t)) n = Math.max(n, 4)
+  }
+  for (const m of medidas(texto)) {
+    if (item.comprimento != null && Math.abs(Number(item.comprimento) - m) <= 0.01) n = Math.max(n, 5)
+    if (item.largura != null && Math.abs(Number(item.largura) - m) <= 0.01) n = Math.max(n, 5)
+  }
+  if (!n && t.length >= 2) {
+    if (norm(item.endereco).startsWith(t)) n = 3
+    else if (t.length >= 3 && (norm(item.descricao).includes(t) || norm(item.cliente_nome).includes(t) || norm(item.complemento).includes(t))) n = 2
+  }
+  return n
+}
+
+/** Situação da peça na contagem nr: FALTA, ACHOU, NAO_ACHOU; e geral (divergente entre C1 e C2). */
+export function situacao(item, nr) {
+  const c = item.c?.[nr]
+  if (!c) return 'FALTA'
+  return c.achou ? 'ACHOU' : 'NAO_ACHOU'
+}
+
+export function divergente(item) {
+  const a = item.c?.[1], b = item.c?.[2]
+  if (!a || !b) return false
+  if (a.achou !== b.achou) return true
+  return a.achou && Math.abs(Number(a.quantidade || 0) - Number(b.quantidade || 0)) > 0.0001
+}
+
+export const num = (v, d = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }))
+
+export function medidaTexto(i) {
+  if (i.tipo_contagem === 'PESO') return i.quantidade != null ? `${num(i.quantidade)} kg` : ''
+  const m = i.comprimento != null && i.largura != null ? `${num(i.comprimento)} × ${num(i.largura)}` : ''
+  if (i.quantidade == null) return m
+  return m ? `${m} = ${num(i.quantidade)} m²` : `${num(i.quantidade)} m²`
+}

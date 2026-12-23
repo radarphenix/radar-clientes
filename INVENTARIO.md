@@ -1,0 +1,31 @@
+# Inventário (menu Estoque → Inventário) — conferência rápida
+
+Pedido do usuário em 23/12/2026: o conferente grita um número e o Radar acha a peça; **Conferido / Não achou**, editar endereço e
+demais dados, cadastrar peça não encontrada. Irmão do desktop **MWInventario** e do sincronizador **MWInventarioSync**
+(`../../01_Desktop/MWInventario/Docs/PLANO_APP_RADAR_INVENTARIO.md`). A base é a tabela do inventário no Oracle (`EX_MW_INV_*`).
+
+## Onde fica
+
+| O quê | Onde |
+|---|---|
+| Tela | `src/inventario/` (`PaginaInventario.jsx`, `busca.js`, `api.js`, `inventario.css`) |
+| Banco | `supabase/migrations/20261224120000_inventario.sql`, `20261224130000_inventario_configurador.sql` |
+| Sync | `01_Desktop/MWInventarioSync` (Oracle ↔ Supabase, service role) |
+
+Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da abertura), `inv_itens` (`oracle_id`, origem
+`ABERTURA` / `POS_ABERTURA` (segregada) / `RADAR`, `configurador` e `cd_carac` do CIGAM), `inv_contagens` (C1/C2/C3), `inv_alteracoes`
+(histórico de → para), `inv_materiais` (catálogo do CIGAM para cadastrar).
+
+## Regras
+
+- Gravação do app **só pelas funções** `inv_contar`, `inv_desfazer_contagem`, `inv_editar`, `inv_cadastrar`. O sync usa a service role.
+- Busca: código do material, pedido, lote, código do cliente, identificador (exato primeiro), medidas com tolerância de 1 cm
+  (420 = 4,20 m), endereço e descrição. Endereço em ordem natural (P1-A-2 antes de P1-A-10), sem endereço no fim.
+- Editar: endereço, lote, cliente (código e nome), pedido, comprimento, largura, observação. Material e identificador não mudam.
+- Cadastrar: material da lista do CIGAM; fica só no inventário, `cadastrar_cigam = true`. O Radar **nunca** grava no CIGAM.
+- Desfazer contagem: quem conferiu ou `inventario.admin`.
+- Endereço editado fica só no inventário (levar ao Recebimento/Corte: ajuste posterior, decisão do usuário).
+
+## Acessos
+
+`inventario` (ver), `inventario.contar`, `inventario.admin`. Padrão: **só admin** (decisão do usuário, 23/12/2026).
