@@ -171,7 +171,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                       <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => setJanela({ t: 'medir', item: i })}>Medir</button>
                       <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => conferir(i, false)}><X size={15} /> Não achou</button>
                     </>}
-                  {!i.cd_material && !i.identificador && <button type="button" className="iq-btn sec peq inv-semmat" onClick={() => setJanela({ t: 'material', item: i })}><Tag size={15} /> Definir material</button>}
+                  {!i.identificador && <button type="button" className={`iq-btn sec peq ${i.cd_material ? '' : 'inv-semmat'}`} onClick={() => setJanela({ t: 'material', item: i })}><Tag size={15} /> {i.cd_material ? 'Trocar material' : 'Definir material'}</button>}
                   <button type="button" className="iq-icone" aria-label="Editar" title="Editar endereço e dados" onClick={() => setJanela({ t: 'editar', item: i })}><Pencil size={17} /></button>
                   <button type="button" className="iq-icone" aria-label="Histórico" title="Histórico" onClick={() => setJanela({ t: 'hist', item: i })}><History size={17} /></button>
                 </div>}
@@ -338,11 +338,11 @@ function JanelaMaterial({ item, fechar, salvar }) {
   const [mat, setMat] = useState(null)
   useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
   return (
-    <Janela titulo="Definir material" sub={`${item.descricao}${item.complemento ? ' · ' + item.complemento : ''} · ${medidaTexto(item)}`} fechar={fechar}>
+    <Janela titulo={item.cd_material ? 'Trocar material' : 'Definir material'} sub={`${item.cd_material ? item.cd_material + ' ' : ''}${item.descricao}${item.complemento ? ' · ' + item.complemento : ''} · ${medidaTexto(item)}`} fechar={fechar}>
       {erro && <div className="iq-alerta">{erro}</div>}
-      <form onSubmit={(e) => { e.preventDefault(); if (mat) salvar({ cd_material: mat.cd_material }) }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (mat && mat.cd_material !== item.cd_material) salvar({ cd_material: mat.cd_material }); else if (mat) fechar() }}>
         <fieldset className="mq-grade"><EscolherMaterial lista={lista} mat={mat} setMat={setMat} /></fieldset>
-        <p className="mq-dica">A peça passa a ter o nome padrão do CIGAM. O nome atual ({item.descricao}) fica no complemento e no histórico.</p>
+        <p className="mq-dica">{item.cd_material ? 'A troca fica no histórico; o nome da planilha continua no complemento.' : `A peça passa a ter o nome padrão do CIGAM. O nome atual (${item.descricao}) fica no complemento e no histórico.`}</p>
         <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!mat}>Salvar material</button></div>
       </form>
     </Janela>
