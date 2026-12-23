@@ -30,3 +30,14 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
 ## Acessos
 
 `inventario` (ver), `inventario.contar`, `inventario.admin`. Padrão: **só admin** (decisão do usuário, 23/12/2026).
+
+## Endereço pela regra do Recebimento/Corte (23/12/2026)
+
+`src/inventario/endereco.js` é cópia da regra do `MWRecebimentoTelas/Services/EnderecamentoEngine.cs` (irmãos: mudou lá, muda aqui).
+O operador digita só o 1º vão (P1-G-1); o Radar completa os vizinhos pela largura (largura ÷ vão, para cima), na mesma prateleira e
+andar, e mostra "Vai gravar" antes de salvar. Erros bloqueiam (fora do layout, prateleira/andar diferente, vãos pulados, peça estreita
+em andar alto, menos vãos fora da ponta); peça para fora da ponta grava a nota na observação; GENERICO exige observação.
+Layout em `inv_inventarios.layout_endereco` (EX_MW_PARAMETROS ENDERECO_*, levado pelo MWInventarioSync; sem ele, o padrão do Recebimento).
+Endereço já gravado (inclusive o das planilhas, ex. 5,6M/MAR/AS/7º) fica como está até ser editado (decisão do usuário).
+Peças do CIGAM trazem a lista inteira de vãos (até 400) e, no GENERICO, a observação da EX_MW_ENDERECO_PECA: "GENERICO (onde está)".
+O cartão mostra a lista resumida "P1-A-1... P1-D-1".

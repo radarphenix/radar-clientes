@@ -51,3 +51,6 @@
 .inv-grifo { background: #ffe066; color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
 .inv-compl { font-weight: 500; color: #5b6b82; }
 .inv-semmat { border-style: dashed; }
+.inv-previa { display: flex; flex-direction: column; gap: 4px; background: #f3f7ff; border: 1px solid #d6e2f5; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.inv-previa .inv-aviso { color: #8a5a00; }
+.inv-previa .inv-erro { color: #b42318; font-weight: 600; }

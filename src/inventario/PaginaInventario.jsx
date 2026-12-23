@@ -5,6 +5,7 @@ import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
 import { cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
+import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
 import { bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
 const SITUACOES = [
@@ -52,6 +53,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
   useEffect(() => { if (invId) { localStorage.setItem('inv.atual', String(invId)); Promise.resolve().then(() => { setItens(null); return recarregar() }) } }, [invId, recarregar])
 
   const inv = listaInv?.find((i) => i.id === invId)
+  const layout = useMemo(() => lerLayout(inv?.layout_endereco), [inv])
   const aberto = inv?.situacao === 'ABERTO'
 
   const categorias = useMemo(() => {
@@ -161,7 +163,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
                   {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
-                  <span className="inv-end"><Trecho v={i.endereco || 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}</span>
+                  <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}</span>
                   <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null && i.tipo_contagem !== 'PESO' ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') : ''}</b>)}</span>
                 </div>
                 {podeContar && aberto && <div className="inv-acoes">
@@ -184,12 +186,12 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
 
       {janela?.t === 'medir' && <JanelaMedir item={janela.item} nr={nr} fechar={() => setJanela(null)}
         salvar={(m) => acao(janela.item, () => contar({ item_id: janela.item.id, nr, achou: true, contado_por: contadoPor, ...m }), `Conferida com medida (C${nr}): ${janela.item.descricao}`).then(() => setJanela(null))} />}
-      {janela?.t === 'editar' && <JanelaEditar item={janela.item} fechar={() => setJanela(null)}
+      {janela?.t === 'editar' && <JanelaEditar item={janela.item} layout={layout} fechar={() => setJanela(null)}
         salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Dados atualizados: ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'material' && <JanelaMaterial item={janela.item} fechar={() => setJanela(null)}
         salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Material definido: ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'hist' && <JanelaHistorico item={janela.item} fechar={() => setJanela(null)} />}
-      {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
+      {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} layout={layout} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
         salvar={(p) => acao(null, () => cadastrar({ inventario_id: invId, ...p }), 'Peça cadastrada no inventário (marcada "cadastrar no CIGAM").').then(() => { setJanela(null); limpar() })} />}
     </div>
   )
@@ -232,23 +234,51 @@ function JanelaMedir({ item, nr, fechar, salvar }) {
   )
 }
 
-const EDITAVEIS = [['endereco', 'Endereço (ex. P1-A-1)'], ['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'],
+const EDITAVEIS = [['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'],
   ['pedido', 'Pedido / série'], ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['observacao', 'Observação']]
 
-function JanelaEditar({ item, fechar, salvar }) {
+function JanelaEditar({ item, layout, fechar, salvar }) {
   const [v, setV] = useState(() => Object.fromEntries(EDITAVEIS.map(([k]) => [k, item[k] == null ? '' : String(item[k]).replace('.', k === 'comprimento' || k === 'largura' ? ',' : '.')])))
   const mudou = EDITAVEIS.filter(([k]) => String(v[k]) !== (item[k] == null ? '' : String(item[k]).replace('.', k === 'comprimento' || k === 'largura' ? ',' : '.')))
+  const end = mudou.some(([k]) => k === 'endereco') ? montarEndereco(v, layout) : null
   return (
     <Janela titulo="Editar peça" sub={`${item.descricao}${item.cd_material ? ' · Mat. ' + item.cd_material : ''}${item.identificador ? ' · Ident. ' + item.identificador : ''}`} fechar={fechar}>
-      <form onSubmit={(e) => { e.preventDefault(); if (mudou.length) salvar(Object.fromEntries(mudou.map(([k]) => [k, v[k]]))); else fechar() }}>
+      <form onSubmit={(e) => {
+        e.preventDefault()
+        if (!mudou.length) return fechar()
+        if (end?.bloqueio) return
+        salvar({ ...Object.fromEntries(mudou.map(([k]) => [k, v[k]])), ...(end ? end.payload : {}) })
+      }}>
         <fieldset className="mq-grade">
           {EDITAVEIS.map(([k, r]) => <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} autoFocus={k === 'endereco'}
             inputMode={k === 'comprimento' || k === 'largura' ? 'decimal' : undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
+          {end && <PreviaEndereco end={end} />}
         </fieldset>
         <p className="mq-dica">{item.identificador ? 'Material e identificador do CIGAM não mudam. Se for outro material, cadastre a peça e marque esta como não achada.' : 'Material: use “Definir material” na peça.'}</p>
-        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!mudou.length}>Salvar</button></div>
+        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!mudou.length || !!end?.bloqueio}>Salvar</button></div>
       </form>
     </Janela>
+  )
+}
+
+// Endereço novo pela regra do Recebimento/Corte (endereco.js). Endereço antigo (planilha) só muda quando editado.
+function montarEndereco(v, layout) {
+  const largura = String(v.largura || '').trim() === '' ? null : Number(String(v.largura).replace(',', '.'))
+  if (!String(v.endereco || '').trim()) return { lista: [], avisos: [], payload: { endereco: '' } }
+  const c = calcular(v.endereco, Number.isFinite(largura) ? largura : null, layout)
+  let obs = String(v.observacao || '').replace(RegexNotaFora, '').trim()
+  if (c.nota) obs = `${c.nota} ${obs}`.trim()
+  const bloqueio = c.erro || (c.generico && !obs ? 'Endereço genérico: escreva na observação onde a peça foi deixada.' : null)
+  return { ...c, bloqueio, payload: { endereco: c.lista.join(', '), observacao: obs } }
+}
+
+function PreviaEndereco({ end }) {
+  return (
+    <div className="mq-campo medio inv-cheio inv-previa" role="status">
+      {end.lista.length > 0 && !end.erro && <span>Vai gravar: <b>{end.lista.join(', ')}</b>{end.lista.length > 1 ? ` (${end.lista.length} vãos)` : ''}</span>}
+      {end.avisos.map((a) => <small key={a} className="inv-aviso">{a}</small>)}
+      {end.bloqueio && <small className="inv-erro">{end.bloqueio}</small>}
+    </div>
   )
 }
 
@@ -264,7 +294,7 @@ function JanelaHistorico({ item, fechar }) {
   )
 }
 
-function JanelaCadastro({ texto, categorias, categoria, fechar, salvar }) {
+function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }) {
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
   const [mat, setMat] = useState(null)
@@ -272,11 +302,12 @@ function JanelaCadastro({ texto, categorias, categoria, fechar, salvar }) {
   const ehMedida = /^\d+([.,]\d+)?$/.test(String(texto || '').trim())
   const [v, setV] = useState({ lote: ehMedida ? '' : texto || '', cliente_codigo: '', cliente_nome: '', pedido: '', comprimento: '', largura: '', endereco: '', observacao: '' })
   useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
-  const pronto = mat && cat
+  const end = String(v.endereco || '').trim() ? montarEndereco(v, layout) : null
+  const pronto = mat && cat && !end?.bloqueio
   return (
     <Janela titulo="Cadastrar peça não encontrada" sub="Fica só no inventário, marcada “cadastrar no CIGAM”." fechar={fechar}>
       {erro && <div className="iq-alerta">{erro}</div>}
-      <form onSubmit={(e) => { e.preventDefault(); if (pronto) salvar({ ...v, cd_material: mat.cd_material, categoria: cat }) }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (pronto) salvar({ ...v, ...(end ? end.payload : {}), cd_material: mat.cd_material, categoria: cat }) }}>
         <fieldset className="mq-grade">
           <EscolherMaterial lista={lista} mat={mat} setMat={setMat} />
           <label className="mq-campo medio"><span>Categoria *</span>
@@ -285,9 +316,10 @@ function JanelaCadastro({ texto, categorias, categoria, fechar, salvar }) {
               {categorias.map((c) => <option key={c.k} value={c.k}>{c.nome}</option>)}
             </select></label>
           {[['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'], ['pedido', 'Pedido / série'],
-            ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['endereco', 'Endereço (ex. P1-A-1)'], ['observacao', 'Observação']].map(([k, r]) =>
+            ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['observacao', 'Observação']].map(([k, r]) =>
             <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} inputMode={k === 'comprimento' || k === 'largura' ? 'decimal' : undefined}
               value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
+          {end && <PreviaEndereco end={end} />}
         </fieldset>
         <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!pronto}>Cadastrar</button></div>
       </form>
