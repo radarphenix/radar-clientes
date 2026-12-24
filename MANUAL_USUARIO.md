@@ -1621,6 +1621,10 @@ falar (material, pedido, lote, código do cliente, medida como 4,20 ou 420, ou e
 - **Definir material** (peças das planilhas, sem identificador do CIGAM): escolhe o nome padrão do CIGAM; o nome antigo (ex. P.D) fica ao lado. Depois o botão vira **Trocar material**, para corrigir a escolha.
 - Endereço: digite só o primeiro vão (ex. P1-G-1); o Radar completa os vãos pela largura da peça e mostra o que vai gravar. GENERICO pede observação. Endereço antigo fica como está até você alterar.
 - Lápis: corrige endereço, lote, cliente, pedido, medidas e observação (fica no histórico, ícone do relógio).
+  Para trocar o endereço de uma peça ainda não conferida, use **Salvar e conferir**: grava o endereço novo e confere na mesma hora.
+- Peça do CIGAM: as medidas (CO/LA das características) aparecem no cartão e entram na busca (ex. 4,50).
+- Filtro de **andar**: escolha a prateleira (ex. P3) e o andar (ex. 1) para ver tudo da P3 andar 1.
+- Cadastro de peça: materiais do grupo 400 a 499 inativos no CIGAM não aparecem na lista (peças já lançadas não mudam).
 - Nada encontrado: **Cadastrar peça não encontrada**, escolhendo o material do CIGAM pelo código ou nome.
 - **Filtros** (no celular, botão Filtros): categoria, endereço, situação (falta, conferidas, não achadas, divergentes C1 × C2,
   chegaram após a abertura, cadastradas no Radar).

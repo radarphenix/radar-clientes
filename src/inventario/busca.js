@@ -8,6 +8,22 @@ export const norm = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u0
 export const chaveEndereco = (e) => (String(e || '').trim() ? norm(String(e).split(/[,;]/)[0]).replace(/\d+/g, (n) => n.padStart(8, '0')) : '\uffff')   // sem endereço no fim
 export const prateleira = (e) => { const p = String(e || '').split(/[,;]/)[0].trim().toUpperCase(); const i = p.indexOf('-'); return p ? (i > 0 ? p.slice(0, i) : p) : '' }
 
+// andar = último pedaço do 1º vão (P3-R-1 -> 1); endereço antigo da planilha fica sem andar
+export const andar = (e) => { const p = String(e || '').split(/[,;]/)[0].trim().toUpperCase().split('-'); return p.length === 3 && /^\d+$/.test(p[2]) ? p[2] : '' }
+
+/** Medidas da peça do CIGAM (comprimento/largura vazios): saem das características (CO1/LA1, CO5/LA5...), só as diferentes de zero. */
+export function medidasCarac(item) {
+  const r = {}
+  for (const m of String(item?.cd_carac || '').matchAll(/;(CO|LA)(\d+)\s+([\d.,]+)/g)) {
+    const v = Number(m[3].replace(/\./g, '').replace(',', '.'))
+    if (v > 0) (r[m[2]] ||= {})[m[1]] = v
+  }
+  return Object.keys(r).sort().map((k) => r[k]).filter((x) => x.CO || x.LA)
+}
+
+/** Todas as medidas da peça: as da peça e as das características do CIGAM. */
+export const todasMedidas = (item) => [item.comprimento, item.largura, ...medidasCarac(item).flatMap((x) => [x.CO, x.LA])].filter((v) => v != null)
+
 function medidas(t) {
   const s = String(t).trim().replace(',', '.')
   if (!/^\d+(\.\d+)?$/.test(s)) return []
@@ -31,8 +47,7 @@ export function nota(item, texto) {
     else if (t.length >= 3 && v.includes(t)) n = Math.max(n, 4)
   }
   for (const m of medidas(texto)) {
-    if (item.comprimento != null && Math.abs(Number(item.comprimento) - m) <= 0.01) n = Math.max(n, 5)
-    if (item.largura != null && Math.abs(Number(item.largura) - m) <= 0.01) n = Math.max(n, 5)
+    if (todasMedidas(item).some((v) => Math.abs(Number(v) - m) <= 0.01)) n = Math.max(n, 5)
   }
   if (!n && t.length >= 2) {
     if (norm(item.endereco).startsWith(t)) n = 3
@@ -59,7 +74,8 @@ export const num = (v, d = 2) => (v == null || v === '' ? '' : Number(v).toLocal
 
 export function medidaTexto(i) {
   if (i.tipo_contagem === 'PESO') return i.quantidade != null ? `${num(i.quantidade)} kg` : ''
-  const m = i.comprimento != null && i.largura != null ? `${num(i.comprimento)} × ${num(i.largura)}` : ''
+  const m = i.comprimento != null && i.largura != null ? `${num(i.comprimento)} × ${num(i.largura)}`
+    : medidasCarac(i).map((x) => `${num(x.CO)} × ${num(x.LA)}`).join(' · ')
   if (i.quantidade == null) return m
   return m ? `${m} = ${num(i.quantidade)} m²` : `${num(i.quantidade)} m²`
 }
