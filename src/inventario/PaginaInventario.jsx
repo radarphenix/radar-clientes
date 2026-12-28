@@ -5,7 +5,7 @@ import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
 import { alteracoesInventario, cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
-import { exportarExcel, possiveisDuplicadas, semInformacao } from './relatorio'
+import { exportarExcel, exportarPorEndereco, possiveisDuplicadas, semInformacao } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
 import { andar, bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, medidasCarac, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
@@ -171,6 +171,9 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
           <Download size={16} /> Não contadas ({naoContadas.length})</button>
         <button type="button" className="iq-btn sec peq" disabled={!listaDup.length} onClick={() => exportar(listaDup, 'possiveis_duplicadas')}>
           <Download size={16} /> Possíveis duplicadas ({listaDup.length})</button>
+        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => alteracoesInventario(inv.id)
+          .then((h) => exportarPorEndereco(itens, inv?.descricao, h)).catch((e) => setErro(e.message))}>
+          <Download size={16} /> Relatório por endereço</button>
       </div>
 
       {erro && <div className="iq-alerta" role="alert">{erro}</div>}

@@ -1,7 +1,7 @@
 // Inventário: relatório para exportar (Excel) e peças possivelmente duplicadas.
 // Pedido 28/12/2026: gramatura ("1400 gr") e CFM ("261,1 cfm") anotados na observação viram colunas;
 // peça dobrada pode ter sido lançada de novo: sem lote/identificador, não conferida e com a mesma medida de outra = "possível duplicada".
-import { medidasCarac } from './busca'
+import { andar as andarDe, chaveEndereco, medidasCarac, prateleira as prateleiraDe } from './busca'
 
 const numBr = (s) => Number(String(s).replace(',', '.'))
 
@@ -139,4 +139,98 @@ export async function exportarExcel(itens, nomeInventario, alteracoes = []) {
   XLSX.utils.book_append_sheet(livro, aba2, 'Alterações')
   const dia = new Date().toISOString().slice(0, 10)
   XLSX.writeFile(livro, `Inventario_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 70)}_${dia}.xlsx`)
+}
+
+// ---------------------------------------------------------------- relatório por endereço e andar (28/12/2026)
+// Esperado = onde a peça estava na carga (endereço ANTES da 1ª alteração); encontrado = onde está agora, conferida.
+// Endereço antigo da planilha: "5,6M/SERRA/CENTRO/7º" -> prateleira "5,6M SERRA", andar 7, posição CENTRO (tem vírgula: não separa).
+const ANTIGO = /^\s*5[,.]6\w*\s*\//i
+const POSICAO = { SER: 'SERRA', CETRO: 'CENTRO', TORRES: 'TO' }
+function localAntigo(e) {
+  const p = String(e).toUpperCase().split('/').map((x) => POSICAO[x.trim()] || x.trim()).filter(Boolean)
+  const andar = (String(e).match(/(\d+)\s*[º°o]?\s*$/i) || [])[1] || ''
+  const lado = p.find((x) => x === 'SERRA' || x === 'MAR') || '?'
+  const pos = p.find((x) => ['AS', 'CENTRO', 'TO'].includes(x)) || '?'
+  return { prat: `5,6M ${lado}`, andar, vao: `5,6M/${lado}/${pos}/${andar}º` }
+}
+const vaoDe = (e) => (ANTIGO.test(String(e || '')) ? localAntigo(e).vao : String(e || '').split(/[,;]/)[0].trim().toUpperCase())
+const local = (e) => {
+  if (ANTIGO.test(String(e || ''))) return localAntigo(e)
+  const v = vaoDe(e)
+  if (!v) return { prat: 'SEM ENDEREÇO', andar: '', vao: '' }
+  return { prat: prateleiraDe(v) || v, andar: andarDe(v) || '', vao: v }
+}
+const nao_achada = (i) => Object.keys(i.c || {}).length > 0 && !conferida(i)
+
+/** Resultado da peça: Conferida no lugar / Conferida em outro endereço / Não achada / Falta conferir / Nova (Radar). */
+function resultado(i, esperado) {
+  const nova = i.origem === 'RADAR' || !i.oracle_id
+  if (nova) return conferida(i) ? 'Nova (cadastrada no Radar)' : 'Nova, falta conferir'
+  if (conferida(i)) return vaoDe(esperado) === vaoDe(i.endereco) ? 'Conferida no lugar' : 'Conferida em outro endereço'
+  if (nao_achada(i)) return 'Não achada'
+  return 'Falta conferir'
+}
+
+export async function exportarPorEndereco(itens, nomeInventario, alteracoes = []) {
+  const dup = possiveisDuplicadas(itens)
+  const orig = valoresOriginais(alteracoes)
+  const linhasDet = []
+  const novoTot = () => ({ esperadas: 0, noLugar: 0, saiu: 0, chegou: 0, novas: 0, naoAchadas: 0, faltam: 0, dup: 0, m2Esp: 0, m2Enc: 0 })
+  const porVao = new Map(), porAndar = new Map()
+  const soma = (mapa, chave, loc, f) => { if (!mapa.has(chave)) mapa.set(chave, { loc, t: novoTot() }); f(mapa.get(chave).t) }
+  const em = (loc, f) => { soma(porVao, loc.vao || loc.prat, loc, f); soma(porAndar, loc.prat + '|' + loc.andar, loc, f) }
+
+  for (const i of itens) {
+    const o = orig.get(i.id) || {}
+    const espTxt = 'endereco' in o ? o.endereco : i.endereco
+    const nova = i.origem === 'RADAR' || !i.oracle_id
+    const res = resultado(i, espTxt)
+    const m2 = metragem(i).m2 || 0
+    const lEsp = local(espTxt), lAtu = local(i.endereco)
+    if (!nova) em(lEsp, (t) => {
+      t.esperadas++; t.m2Esp += m2
+      if (res === 'Conferida no lugar') t.noLugar++
+      else if (res === 'Conferida em outro endereço') t.saiu++
+      else if (res === 'Não achada') t.naoAchadas++
+      else t.faltam++
+    })
+    if (res === 'Conferida no lugar') em(lAtu, (t) => { t.m2Enc += m2 })
+    if (res === 'Conferida em outro endereço') em(lAtu, (t) => { t.chegou++; t.m2Enc += m2 })
+    if (nova) em(lAtu, (t) => { t.novas++; if (conferida(i)) t.m2Enc += m2 })
+    if (dup.has(i.id)) em(lAtu, (t) => { t.dup++ })
+    linhasDet.push([lAtu.prat, lAtu.andar, lAtu.vao, res, espTxt || '', i.endereco || '', i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
+      i.cliente_nome, metragem(i).m2, gramatura(i), cfm(i), sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.observacao])
+  }
+  linhasDet.sort((a, b) => chaveEndereco(a[5] || a[0]).localeCompare(chaveEndereco(b[5] || b[0])) || String(a[8]).localeCompare(String(b[8]), 'pt-BR'))
+
+  const r2 = (v) => Math.round(v * 100) / 100
+  const colsTot = ['Esperadas (carga)', 'Conferidas no lugar', 'Saíram (achadas em outro endereço)', 'Chegaram de outro endereço', 'Novas (cadastradas no Radar)',
+    'Encontradas aqui (total)', 'Não achadas', 'Faltam conferir', 'Possíveis duplicadas', 'm² esperado', 'm² encontrado', '% conferido']
+  const valTot = (t) => [t.esperadas, t.noLugar, t.saiu, t.chegou, t.novas, t.noLugar + t.chegou + t.novas, t.naoAchadas, t.faltam, t.dup, r2(t.m2Esp), r2(t.m2Enc),
+    t.esperadas ? Math.round(((t.noLugar + t.saiu + t.naoAchadas) / t.esperadas) * 100) / 100 : null]
+  const ordenar = (m) => [...m.values()].sort((a, b) => chaveEndereco(a.loc.vao || a.loc.prat).localeCompare(chaveEndereco(b.loc.vao || b.loc.prat)))
+  const andares = [...porAndar.values()].sort((a, b) => a.loc.prat.localeCompare(b.loc.prat, 'pt-BR', { numeric: true }) || String(a.loc.andar).localeCompare(String(b.loc.andar), 'pt-BR', { numeric: true }))
+  const geral = novoTot()
+  for (const { t } of andares) for (const k of Object.keys(geral)) geral[k] += t[k]
+
+  const XLSX = await import('xlsx')
+  const livro = XLSX.utils.book_new()
+  const aba = (nome, titulos, linhas, larg) => {
+    const a = XLSX.utils.aoa_to_sheet([titulos, ...linhas])
+    a['!cols'] = titulos.map((t, k) => ({ wch: larg?.[k] || Math.max(10, Math.min(36, t.length + 2)) }))
+    a['!autofilter'] = { ref: XLSX.utils.encode_range({ r: 0, c: 0 }, { r: linhas.length, c: titulos.length - 1 }) }
+    a['!freeze'] = { xSplit: 0, ySplit: 1 }
+    XLSX.utils.book_append_sheet(livro, a, nome)
+  }
+  aba('Resumo por andar', ['Prateleira / local', 'Andar', ...colsTot],
+    [...andares.map(({ loc, t }) => [loc.prat, loc.andar || '(sem andar)', ...valTot(t)]), ['TOTAL', '', ...valTot(geral)]])
+  aba('Por endereço', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', ...colsTot],
+    ordenar(porVao).map(({ loc, t }) => [loc.prat, loc.andar || '(sem andar)', loc.vao || '(sem endereço)', ...valTot(t)]))
+  aba('Detalhe', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', 'Resultado', 'Endereço esperado (carga)', 'Endereço encontrado (atual)', 'Categoria', 'Material', 'Descrição', 'Complemento',
+    'Identificador', 'Lote/registro', 'Cliente', 'Metragem (m²)', 'Gramatura', 'CFM', 'C1', 'C2', 'C3', 'Possível duplicada (grupo)', 'Sem lote/identificador', 'Observação'], linhasDet)
+  const dupLinhas = linhasDet.filter((l) => l[19]).sort((a, b) => a[19] - b[19])
+  aba('Possíveis duplicadas', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', 'Resultado', 'Endereço esperado (carga)', 'Endereço encontrado (atual)', 'Categoria', 'Material', 'Descrição', 'Complemento',
+    'Identificador', 'Lote/registro', 'Cliente', 'Metragem (m²)', 'Gramatura', 'CFM', 'C1', 'C2', 'C3', 'Grupo', 'Sem lote/identificador', 'Observação'], dupLinhas)
+  const dia = new Date().toISOString().slice(0, 10)
+  XLSX.writeFile(livro, `Inventario_por_endereco_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 50)}_${dia}.xlsx`)
 }
