@@ -4,10 +4,12 @@
 
 alter table public.inv_itens add column if not exists gramatura numeric, add column if not exists cfm numeric;
 
--- carga inicial pelo texto já anotado (só onde o campo está vazio; a observação fica como está)
-update public.inv_itens set gramatura = replace((regexp_match(concat_ws(' ', observacao, complemento, descricao), '(\d+(?:[.,]\d+)?)\s*(?:gr\M|g/m[²2]?|gsm\M)', 'i'))[1], ',', '.')::numeric
+-- carga inicial pelo texto já anotado (só onde o campo está vazio; a observação fica como está).
+-- alterado_em = now(): o MWInventarioSync leva o valor ao Oracle antes de trazer o de lá (senão o download limparia o campo).
+-- No Oracle a coluna já existe desde o 001 (planilhas); o sync grava NVL(Radar, Oracle).
+update public.inv_itens set gramatura = replace((regexp_match(concat_ws(' ', observacao, complemento, descricao), '(\d+(?:[.,]\d+)?)\s*(?:gr\M|g/m[²2]?|gsm\M)', 'i'))[1], ',', '.')::numeric, alterado_em = now()
  where gramatura is null and concat_ws(' ', observacao, complemento, descricao) ~* '\d\s*(gr\M|g/m|gsm\M)';
-update public.inv_itens set cfm = replace((regexp_match(concat_ws(' ', observacao, complemento, descricao), '(\d+(?:[.,]\d+)?)\s*cfm\M', 'i'))[1], ',', '.')::numeric
+update public.inv_itens set cfm = replace((regexp_match(concat_ws(' ', observacao, complemento, descricao), '(\d+(?:[.,]\d+)?)\s*cfm\M', 'i'))[1], ',', '.')::numeric, alterado_em = now()
  where cfm is null and concat_ws(' ', observacao, complemento, descricao) ~* '\d\s*cfm\M';
 
 CREATE OR REPLACE FUNCTION public.inv_editar(p_item bigint, p jsonb)
