@@ -7,6 +7,7 @@ const numBr = (s) => Number(String(s).replace(',', '.'))
 
 /** "1400 gr", "111gr", "111 g/m2" -> 1400 / 111. */
 export function gramatura(item) {
+  if (item.gramatura != null && item.gramatura !== '') return Number(item.gramatura)
   const t = [item.observacao, item.complemento, item.descricao].filter(Boolean).join(' ')
   const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:gr\b|g\/m[²2]?|gsm\b)/i)
   return m ? numBr(m[1]) : null
@@ -14,6 +15,7 @@ export function gramatura(item) {
 
 /** "261,1 cfm", "600cfm" -> 261.1 / 600. */
 export function cfm(item) {
+  if (item.cfm != null && item.cfm !== '') return Number(item.cfm)
   const t = [item.observacao, item.complemento, item.descricao].filter(Boolean).join(' ')
   const m = t.match(/(\d+(?:[.,]\d+)?)\s*cfm\b/i)
   return m ? numBr(m[1]) : null
@@ -55,16 +57,24 @@ export function possiveisDuplicadas(itens) {
   return r
 }
 
+// Característica do configurador do CIGAM que recebe a gramatura / o CFM no identificador (PPCACONF, export 16/11/2026).
+const CARAC = {
+  FELTRO: { gr: 'GR1' }, FELBRU: { gr: 'GRA' }, TFORMA: { gr: 'GR1', cfm: 'CF1' },
+  TECIDA: { cfm: 'CFM' }, ESPIRA: { cfm: 'CFM' }, TECORT: { cfm: 'CFM' }, ESP: { cfm: 'CFM' }, ESP2: { cfm: 'CFM' },
+}
+export const caracGramatura = (i) => CARAC[String(i.configurador || '').trim().toUpperCase()]?.gr || ''
+export const caracCfm = (i) => CARAC[String(i.configurador || '').trim().toUpperCase()]?.cfm || ''
+
 const sit = (c) => (!c ? '' : c.achou ? 'Conferida' : 'Não achada')
 
 export async function exportarExcel(itens, nomeInventario) {
   const dup = possiveisDuplicadas(itens)
   const titulos = ['Categoria', 'Material', 'Descrição', 'Complemento', 'Identificador', 'Lote/registro', 'Cliente', 'Nome do cliente', 'Pedido',
-    'Comprimento (m)', 'Largura (m)', 'Quantidade', 'Unidade', 'Gramatura (g/m²)', 'CFM', 'Endereço', 'C1', 'C2', 'C3',
+    'Comprimento (m)', 'Largura (m)', 'Quantidade', 'Unidade', 'Gramatura (g/m²)', 'CFM', 'Configurador', 'Caract. gramatura', 'Caract. CFM', 'Identificador atual (CD_CARAC)', 'Endereço', 'C1', 'C2', 'C3',
     'Possível duplicada (grupo)', 'Sem lote/identificador', 'Origem', 'Cadastrar no CIGAM', 'Observação']
   const n = (v) => (v == null || v === '' ? null : Number(v))
   const linhas = itens.map((i) => [i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
-    i.cliente_codigo, i.cliente_nome, i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, gramatura(i), cfm(i), i.endereco,
+    i.cliente_codigo, i.cliente_nome, i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, gramatura(i), cfm(i), i.configurador, caracGramatura(i), caracCfm(i), i.cd_carac, i.endereco,
     sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.origem, i.cadastrar_cigam ? 'Sim' : '', i.observacao])
   const XLSX = await import('xlsx')
   const aba = XLSX.utils.aoa_to_sheet([titulos, ...linhas])

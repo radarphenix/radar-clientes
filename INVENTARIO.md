@@ -49,6 +49,8 @@ O cartão mostra a lista resumida "P1-A-1... P1-D-1".
 - Filtro **Possíveis duplicadas** (`src/inventario/relatorio.js`): peça **não conferida e sem informação** (sem lote e sem identificador)
   com a mesma medida (±1 cm; sem medida usa a característica do CIGAM) de outra já lançada - peça dobrada pode ter sido lançada duas vezes.
   Vale para a conferência daqui em diante; o que já foi cadastrado fica como está (usuário, 28/12/2026). O cartão mostra o nº do grupo.
+- **Gramatura e CFM** em campo próprio (`inv_itens.gramatura`, `cfm`; migration `20261228120000`), editáveis em Editar e Cadastrar;
+  carga inicial pelo texto da observação. Vão ao Oracle (`EX_MW_INV_ITEM`, script MWInventario 009) pelo sync, para montar o identificador.
 - **Exportar Excel**: exporta o que está filtrado na tela, com C1/C2/C3, grupo de duplicada e as colunas **Gramatura** ("111 gr", "1400gr")
   e **CFM** ("261,1 cfm") lidas da observação/complemento/descrição.
 

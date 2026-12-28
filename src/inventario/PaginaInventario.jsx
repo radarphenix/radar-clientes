@@ -260,11 +260,14 @@ function JanelaMedir({ item, nr, fechar, salvar }) {
 }
 
 const EDITAVEIS = [['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'],
-  ['pedido', 'Pedido / série'], ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['observacao', 'Observação']]
+  ['pedido', 'Pedido / série'], ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['gramatura', 'Gramatura (g/m²)'], ['cfm', 'CFM'],
+  ['observacao', 'Observação']]
+// campos numéricos com vírgula na tela
+const DECIMAIS = new Set(['comprimento', 'largura', 'gramatura', 'cfm'])
 
 function JanelaEditar({ item, layout, nr, podeConferir, fechar, salvar }) {
-  const [v, setV] = useState(() => Object.fromEntries(EDITAVEIS.map(([k]) => [k, item[k] == null ? '' : String(item[k]).replace('.', k === 'comprimento' || k === 'largura' ? ',' : '.')])))
-  const mudou = EDITAVEIS.filter(([k]) => String(v[k]) !== (item[k] == null ? '' : String(item[k]).replace('.', k === 'comprimento' || k === 'largura' ? ',' : '.')))
+  const [v, setV] = useState(() => Object.fromEntries(EDITAVEIS.map(([k]) => [k, item[k] == null ? '' : String(item[k]).replace('.', DECIMAIS.has(k) ? ',' : '.')])))
+  const mudou = EDITAVEIS.filter(([k]) => String(v[k]) !== (item[k] == null ? '' : String(item[k]).replace('.', DECIMAIS.has(k) ? ',' : '.')))
   const end = mudou.some(([k]) => k === 'endereco') ? montarEndereco(v, layout) : null
   return (
     <Janela titulo="Editar peça" sub={`${item.descricao}${item.cd_material ? ' · Mat. ' + item.cd_material : ''}${item.identificador ? ' · Ident. ' + item.identificador : ''}`} fechar={fechar}>
@@ -277,7 +280,7 @@ function JanelaEditar({ item, layout, nr, podeConferir, fechar, salvar }) {
       }}>
         <fieldset className="mq-grade">
           {EDITAVEIS.map(([k, r]) => <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} autoFocus={k === 'endereco'}
-            inputMode={k === 'comprimento' || k === 'largura' ? 'decimal' : undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
+            inputMode={DECIMAIS.has(k) ? 'decimal' : undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
           {end && <PreviaEndereco end={end} />}
         </fieldset>
         <p className="mq-dica">{item.identificador ? 'Material e identificador do CIGAM não mudam. Se for outro material, cadastre a peça e marque esta como não achada.' : 'Material: use “Definir material” na peça.'}</p>
@@ -329,7 +332,7 @@ function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }
   const [mat, setMat] = useState(null)
   const [cat, setCat] = useState(categoria || '')
   const ehMedida = /^\d+([.,]\d+)?$/.test(String(texto || '').trim())
-  const [v, setV] = useState({ lote: ehMedida ? '' : texto || '', cliente_codigo: '', cliente_nome: '', pedido: '', comprimento: '', largura: '', endereco: '', observacao: '' })
+  const [v, setV] = useState({ lote: ehMedida ? '' : texto || '', cliente_codigo: '', cliente_nome: '', pedido: '', comprimento: '', largura: '', gramatura: '', cfm: '', endereco: '', observacao: '' })
   useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
   const end = String(v.endereco || '').trim() ? montarEndereco(v, layout) : null
   const pronto = mat && cat && !end?.bloqueio
@@ -345,8 +348,9 @@ function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }
               {categorias.map((c) => <option key={c.k} value={c.k}>{c.nome}</option>)}
             </select></label>
           {[['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'], ['pedido', 'Pedido / série'],
-            ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['observacao', 'Observação']].map(([k, r]) =>
-            <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} inputMode={k === 'comprimento' || k === 'largura' ? 'decimal' : undefined}
+            ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['gramatura', 'Gramatura (g/m²)'], ['cfm', 'CFM'],
+            ['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['observacao', 'Observação']].map(([k, r]) =>
+            <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} inputMode={DECIMAIS.has(k) ? 'decimal' : undefined}
               value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
           {end && <PreviaEndereco end={end} />}
         </fieldset>
