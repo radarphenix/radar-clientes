@@ -1,6 +1,6 @@
 // Inventário: relatório para exportar (Excel) e peças possivelmente duplicadas.
 // Pedido 28/12/2026: gramatura ("1400 gr") e CFM ("261,1 cfm") anotados na observação viram colunas;
-// peça dobrada pode ter sido contada de novo: mesma medida, uma conferida e outra não = "possível duplicada".
+// peça dobrada pode ter sido lançada de novo: sem lote/identificador, não conferida e com a mesma medida de outra = "possível duplicada".
 import { medidasCarac } from './busca'
 
 const numBr = (s) => Number(String(s).replace(',', '.'))
@@ -28,8 +28,15 @@ export function medidaCm(item) {
 }
 
 const conferida = (i) => Object.values(i.c || {}).some((c) => c.achou)
+/** Sem informação = sem lote/registro e sem identificador do CIGAM. */
+export const semInformacao = (i) => !i.identificador && (!i.lote || /^\s*(sem\s*lote|s\/?n|-)?\s*$/i.test(i.lote))
 
-/** Grupos de peças com a mesma medida (tolerância 1 cm) em que há conferida e não conferida. Map id -> nº do grupo. */
+/**
+ * Possíveis duplicadas (regra do usuário, 28/12/2026): peça AINDA NÃO CONFERIDA e SEM INFORMAÇÃO (sem lote e sem identificador)
+ * que tem a mesma medida (±1 cm) de outra já lançada - pode ser a mesma peça dobrada, contada duas vezes.
+ * Vale para a conferência daqui em diante; o que já foi cadastrado fica como está.
+ * Map id -> nº do grupo (a suspeita e as peças iguais a ela, para comparar).
+ */
 export function possiveisDuplicadas(itens) {
   const lista = itens.map((i) => ({ i, m: medidaCm(i) })).filter((x) => x.m)
     .sort((a, b) => a.m.co - b.m.co || a.m.la - b.m.la)
@@ -41,7 +48,7 @@ export function possiveisDuplicadas(itens) {
   const r = new Map()
   let n = 0
   for (const g of grupos) {
-    if (g.length < 2 || !g.some((x) => conferida(x.i)) || !g.some((x) => !conferida(x.i))) continue
+    if (g.length < 2 || !g.some((x) => !conferida(x.i) && semInformacao(x.i))) continue
     n += 1
     for (const x of g) r.set(x.i.id, n)
   }
@@ -54,11 +61,11 @@ export async function exportarExcel(itens, nomeInventario) {
   const dup = possiveisDuplicadas(itens)
   const titulos = ['Categoria', 'Material', 'Descrição', 'Complemento', 'Identificador', 'Lote/registro', 'Cliente', 'Nome do cliente', 'Pedido',
     'Comprimento (m)', 'Largura (m)', 'Quantidade', 'Unidade', 'Gramatura (g/m²)', 'CFM', 'Endereço', 'C1', 'C2', 'C3',
-    'Possível duplicada (grupo)', 'Origem', 'Cadastrar no CIGAM', 'Observação']
+    'Possível duplicada (grupo)', 'Sem lote/identificador', 'Origem', 'Cadastrar no CIGAM', 'Observação']
   const n = (v) => (v == null || v === '' ? null : Number(v))
   const linhas = itens.map((i) => [i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
     i.cliente_codigo, i.cliente_nome, i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, gramatura(i), cfm(i), i.endereco,
-    sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, i.origem, i.cadastrar_cigam ? 'Sim' : '', i.observacao])
+    sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.origem, i.cadastrar_cigam ? 'Sim' : '', i.observacao])
   const XLSX = await import('xlsx')
   const aba = XLSX.utils.aoa_to_sheet([titulos, ...linhas])
   aba['!cols'] = titulos.map((t) => ({ wch: Math.max(10, Math.min(40, t.length + 2)) }))

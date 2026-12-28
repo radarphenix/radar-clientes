@@ -46,8 +46,9 @@ O cartão mostra a lista resumida "P1-A-1... P1-D-1".
 ## Cadastro conferido, duplicadas e Excel (28/12/2026)
 
 - Peça cadastrada no Radar **já nasce conferida** na contagem em uso (C1/C2/C3), pelo `inv_contar` logo após o `inv_cadastrar`.
-- Filtro **Possíveis duplicadas** (`src/inventario/relatorio.js`): mesma medida (±1 cm, comprimento x largura; sem medida usa a característica do CIGAM)
-  em que há peça conferida e peça não conferida - peça dobrada pode ter sido lançada duas vezes. O cartão mostra o nº do grupo.
+- Filtro **Possíveis duplicadas** (`src/inventario/relatorio.js`): peça **não conferida e sem informação** (sem lote e sem identificador)
+  com a mesma medida (±1 cm; sem medida usa a característica do CIGAM) de outra já lançada - peça dobrada pode ter sido lançada duas vezes.
+  Vale para a conferência daqui em diante; o que já foi cadastrado fica como está (usuário, 28/12/2026). O cartão mostra o nº do grupo.
 - **Exportar Excel**: exporta o que está filtrado na tela, com C1/C2/C3, grupo de duplicada e as colunas **Gramatura** ("111 gr", "1400gr")
   e **CFM** ("261,1 cfm") lidas da observação/complemento/descrição.
 

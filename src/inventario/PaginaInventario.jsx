@@ -5,7 +5,7 @@ import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
 import { cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
-import { exportarExcel, possiveisDuplicadas } from './relatorio'
+import { exportarExcel, possiveisDuplicadas, semInformacao } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
 import { andar, bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, medidasCarac, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
@@ -76,7 +76,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
     return [...m.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [itens, prat])
 
-  // mesma medida (±1 cm), uma conferida e outra não: peça dobrada pode ter sido contada duas vezes
+  // sem lote/identificador, não conferida e com a mesma medida de outra lançada: peça dobrada pode ter sido lançada duas vezes
   const duplicadas = useMemo(() => possiveisDuplicadas(itens || []), [itens])
 
   const filtroSit = useCallback((i) => {
@@ -182,7 +182,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
                   {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
-                  <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}{duplicadas.has(i.id) ? ` · possível duplicada (grupo ${duplicadas.get(i.id)})` : ''}</span>
+                  <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}{duplicadas.has(i.id) ? ` · ${semInformacao(i) && !i.c[nr] ? 'sem lote, igual a outra lançada' : 'medida igual'} (grupo ${duplicadas.get(i.id)})` : ''}</span>
                   <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null && i.tipo_contagem !== 'PESO' ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') : ''}</b>)}</span>
                 </div>
                 {podeContar && aberto && <div className="inv-acoes">
