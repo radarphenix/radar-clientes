@@ -5,6 +5,7 @@
 //   - menos vãos que o necessário só encostado na ponta (a peça fica para fora, com aviso e nota na observação);
 //   - largura menor que o mínimo não vai para andar superior (sem piso);
 //   - endereço genérico: sozinho, observação obrigatória.
+//   - prateleiras sem metragem (P4 e P5, ENDERECO_SEM_METRAGEM): não completa vizinhos nem confere largura/piso (pedido 28/12/2026).
 // Layout: inv_inventarios.layout_endereco (EX_MW_PARAMETROS ENDERECO_*, levado pelo MWInventarioSync).
 
 const PADRAO = 'P1=A,B,C,D,E,F,G,H,I,J,K,L|P2=M,N,O,P,Q|P3=R,S,T,U,V|P4=X,Y,Z,AA,BB,CC,DD|P5=EE,FF,GG,HH,II,JJ,KK'
@@ -21,6 +22,7 @@ export function lerLayout(p) {
   return {
     larguraVao: d('ENDERECO_LARGURA_VAO', 1.5), larguraMinSuperior: d('ENDERECO_LARGURA_MIN_SUPERIOR', 1.4),
     andares: andares >= 1 ? andares : 7, generico: s('ENDERECO_GENERICO', 'GENERICO').toUpperCase(), prateleiras,
+    semMetragem: s('ENDERECO_SEM_METRAGEM', 'P4,P5').toUpperCase().split(/[,;\s]+/).filter(Boolean),
   }
 }
 
@@ -67,6 +69,7 @@ export function validar(codigos, largura, l) {
   const ind = ends.map((e) => e.indice).sort((a, b) => a - b)
   for (let i = 1; i < ind.length; i++) if (ind[i] !== ind[i - 1] + 1) { r.erro = 'Os vãos precisam ser vizinhos (em sequência, sem pular).'; return r }
   const andar = ends[0].andar
+  if ((l.semMetragem || []).includes(ends[0].prat.codigo)) return r   // P4/P5: sem avaliação por metragem
   if (largura != null && andar > 1 && largura < l.larguraMinSuperior) {
     r.erro = `Peça com largura ${br(largura, 3)} m (menor que ${br(l.larguraMinSuperior, 2)} m) só pode ficar no andar 1 - os andares superiores não têm piso.`
     return r
@@ -91,7 +94,8 @@ export function calcular(texto, largura, l) {
   const t = String(texto || '').trim().toUpperCase()
   if (!t) return { lista: [], erro: null, avisos: [], nota: null, generico: false }
   const partes = t.split(/[,;\s]+/).filter(Boolean)
-  const lista = partes.length === 1 && partes[0] !== l.generico ? sugerirVizinhos(partes[0], necessarios(largura, l), l) : partes
+  const semMetragem = (l.semMetragem || []).includes(partes[0].split('-')[0])
+  const lista = partes.length === 1 && partes[0] !== l.generico && !semMetragem ? sugerirVizinhos(partes[0], necessarios(largura, l), l) : partes
   return { lista, ...validar(lista, largura, l) }
 }
 
