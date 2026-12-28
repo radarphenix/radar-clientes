@@ -269,7 +269,7 @@ function JanelaMedir({ item, nr, fechar, salvar }) {
   )
 }
 
-const EDITAVEIS = [['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'],
+const EDITAVEIS = [['endereco', 'Endereço: 1º vão (ex. P1-A-1) ou local livre (ex. TELAS EM PROCESSO)'], ['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'],
   ['pedido', 'Pedido / série'], ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['gramatura', 'Gramatura (g/m²)'], ['cfm', 'CFM'],
   ['observacao', 'Observação']]
 // campos numéricos com vírgula na tela
@@ -359,7 +359,7 @@ function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }
             </select></label>
           {[['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'], ['pedido', 'Pedido / série'],
             ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['gramatura', 'Gramatura (g/m²)'], ['cfm', 'CFM'],
-            ['endereco', 'Endereço: 1º vão (ex. P1-A-1)'], ['observacao', 'Observação']].map(([k, r]) =>
+            ['endereco', 'Endereço: 1º vão (ex. P1-A-1) ou local livre (ex. TELAS EM PROCESSO)'], ['observacao', 'Observação']].map(([k, r]) =>
             <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} inputMode={DECIMAIS.has(k) ? 'decimal' : undefined}
               value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
           {end && <PreviaEndereco end={end} />}

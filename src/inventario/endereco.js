@@ -93,6 +93,11 @@ export const RegexNotaFora = /Peça ~[\d.,]+ m para fora da ponta da \S+?\.\s*/g
 export function calcular(texto, largura, l) {
   const t = String(texto || '').trim().toUpperCase()
   if (!t) return { lista: [], erro: null, avisos: [], nota: null, generico: false }
+  // Local livre (28/12/2026): o que não começa por prateleira (P1-..., P4-...) nem é o genérico grava como escrito,
+  // sem regra de vão/andar - ex. "TELAS EM PROCESSO", "FIOS EM PROCESSO", "MOLAS EM PROCESSO", "TECELAGEM".
+  if (!/^P\d+-/.test(t) && t !== l.generico) {
+    return { lista: [t.replace(/\s+/g, ' ').slice(0, 100)], erro: null, avisos: ['Local livre: grava como escrito, sem regra de prateleira.'], nota: null, generico: false }
+  }
   const partes = t.split(/[,;\s]+/).filter(Boolean)
   const semMetragem = (l.semMetragem || []).includes(partes[0].split('-')[0])
   const lista = partes.length === 1 && partes[0] !== l.generico && !semMetragem ? sugerirVizinhos(partes[0], necessarios(largura, l), l) : partes
