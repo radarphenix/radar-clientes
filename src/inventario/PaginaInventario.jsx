@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ClipboardCheck, History, Pencil, Plus, Search, Tag, Undo2, X } from 'lucide-react'
+import { Check, ClipboardCheck, Download, History, Pencil, Plus, Search, Tag, Undo2, X } from 'lucide-react'
 import '../inspecao/inspecao.css'
 import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
 import { cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
+import { exportarExcel, possiveisDuplicadas } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
 import { andar, bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, medidasCarac, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
@@ -15,6 +16,7 @@ const SITUACOES = [
   ['DIVERGENTE', 'Divergentes C1 × C2'],
   ['POS', 'Chegaram após abertura'],
   ['RADAR', 'Cadastradas no Radar'],
+  ['DUPLICADA', 'Possíveis duplicadas'],
 ]
 
 /** Estoque -> Inventário: conferência rápida. O conferente grita um número; acha a peça e dá Conferido / Não achou. */
@@ -74,15 +76,19 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
     return [...m.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))
   }, [itens, prat])
 
+  // mesma medida (±1 cm), uma conferida e outra não: peça dobrada pode ter sido contada duas vezes
+  const duplicadas = useMemo(() => possiveisDuplicadas(itens || []), [itens])
+
   const filtroSit = useCallback((i) => {
     switch (sit) {
       case 'FALTA': case 'ACHOU': case 'NAO_ACHOU': return situacao(i, nr) === sit
       case 'DIVERGENTE': return divergente(i)
       case 'POS': return i.origem === 'POS_ABERTURA'
       case 'RADAR': return i.origem === 'RADAR'
+      case 'DUPLICADA': return duplicadas.has(i.id)
       default: return true
     }
-  }, [sit, nr])
+  }, [sit, nr, duplicadas])
 
   const visiveis = useMemo(() => {
     if (!itens) return []
@@ -90,9 +96,9 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
       .filter((i) => (!categoria || i.categoria === categoria) && (!prat || (prateleira(i.endereco) || 'SEM ENDEREÇO') === prat) && (!andarF || andar(i.endereco) === andarF) && filtroSit(i))
       .map((i) => ({ i, n: nota(i, busca) }))
       .filter((x) => x.n > 0)
-      .sort((a, b) => b.n - a.n || chaveEndereco(a.i.endereco).localeCompare(chaveEndereco(b.i.endereco)) || a.i.descricao.localeCompare(b.i.descricao, 'pt-BR'))
+      .sort((a, b) => b.n - a.n || (sit === 'DUPLICADA' ? duplicadas.get(a.i.id) - duplicadas.get(b.i.id) : 0) || chaveEndereco(a.i.endereco).localeCompare(chaveEndereco(b.i.endereco)) || a.i.descricao.localeCompare(b.i.descricao, 'pt-BR'))
       .map((x) => x.i)
-  }, [itens, categoria, prat, andarF, filtroSit, busca])
+  }, [itens, categoria, prat, andarF, filtroSit, busca, sit, duplicadas])
 
   const contagem = useMemo(() => {
     const base = (itens || []).filter((i) => !categoria || i.categoria === categoria)
@@ -151,8 +157,10 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
           {andares.map(([a, n]) => <option key={a} value={a}>Andar {a} ({n})</option>)}
         </select>
         <div className="iq-chips">
-          {SITUACOES.map(([k, nome]) => <button type="button" key={k} aria-pressed={sit === k} className={`iq-chip ${sit === k ? 'ativo' : ''}`} onClick={() => setSit(sit === k ? '' : k)}>{nome}</button>)}
+          {SITUACOES.map(([k, nome]) => <button type="button" key={k} aria-pressed={sit === k} className={`iq-chip ${sit === k ? 'ativo' : ''}`} onClick={() => setSit(sit === k ? '' : k)}>{nome}{k === 'DUPLICADA' && duplicadas.size ? ` (${duplicadas.size})` : ''}</button>)}
         </div>
+        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => exportarExcel(visiveis, inv?.descricao).catch((e) => setErro(e.message))}>
+          <Download size={16} /> Exportar Excel ({visiveis.length})</button>
       </div>
 
       {erro && <div className="iq-alerta" role="alert">{erro}</div>}
@@ -174,7 +182,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
                   {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
-                  <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}</span>
+                  <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}{duplicadas.has(i.id) ? ` · possível duplicada (grupo ${duplicadas.get(i.id)})` : ''}</span>
                   <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null && i.tipo_contagem !== 'PESO' ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') : ''}</b>)}</span>
                 </div>
                 {podeContar && aberto && <div className="inv-acoes">
@@ -206,7 +214,10 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Material definido: ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'hist' && <JanelaHistorico item={janela.item} fechar={() => setJanela(null)} />}
       {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} layout={layout} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
-        salvar={(p) => acao(null, () => cadastrar({ inventario_id: invId, ...p }), 'Peça cadastrada no inventário (marcada "cadastrar no CIGAM").').then(() => { setJanela(null); limpar() })} />}
+        salvar={(p) => acao(null, async () => {
+          const id = await cadastrar({ inventario_id: invId, ...p })
+          await contar({ item_id: id, nr, achou: true, contado_por: contadoPor })   // peça cadastrada já nasce conferida (pedido 28/12/2026)
+        }, `Peça cadastrada e conferida (C${nr}), marcada "cadastrar no CIGAM".`).then(() => { setJanela(null); limpar() })} />}
     </div>
   )
 }
