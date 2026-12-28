@@ -138,5 +138,5 @@ export async function exportarExcel(itens, nomeInventario, alteracoes = []) {
   aba2['!cols'] = [18, 10, 12, 30, 12, 14, 80, 16].map((wch) => ({ wch }))
   XLSX.utils.book_append_sheet(livro, aba2, 'Alterações')
   const dia = new Date().toISOString().slice(0, 10)
-  XLSX.writeFile(livro, `Inventario_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 40)}_${dia}.xlsx`)
+  XLSX.writeFile(livro, `Inventario_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 70)}_${dia}.xlsx`)
 }

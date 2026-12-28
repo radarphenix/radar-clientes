@@ -53,5 +53,6 @@ O cartão mostra a lista resumida "P1-A-1... P1-D-1".
   carga inicial pelo texto da observação. Vão ao Oracle (`EX_MW_INV_ITEM`, script MWInventario 009) pelo sync, para montar o identificador.
 - **Exportar Excel**: exporta o que está filtrado na tela, com C1/C2/C3, grupo de duplicada e as colunas **Gramatura** ("111 gr", "1400gr")
 - **Antes x depois e metragem (28/12/2026)**: o Excel lê `inv_alteracoes` do inventário e traz Situação do registro (Original/Alterada/Nova no Radar), colunas `ANTES:` (valor anterior à 1ª edição, tirado do texto "Campo: a → b" gravado por `inv_editar`) e a aba **Alterações**. Metragem total (m²): unidade M2 ou quantidade ≈ comp × larg (±5%) = a própria quantidade; UN com quantidade inteira ≤ 50 = área × peças; KG = uma peça. Se mudar o texto do histórico em `inv_editar`, ajustar `CAMPOS_HIST` em `relatorio.js`.
+- **Exportações separadas**: botões **Não contadas** (sem C1, em ordem de endereço) e **Possíveis duplicadas** (ordem de grupo), independentes do filtro da tela.
   e **CFM** ("261,1 cfm") lidas da observação/complemento/descrição.
 

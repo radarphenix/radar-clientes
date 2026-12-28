@@ -90,6 +90,12 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
     }
   }, [sit, nr, duplicadas])
 
+  // Exportação separada (28/12/2026): o que falta conferir (sem C1, em ordem de percurso) e as possíveis duplicadas (por grupo).
+  const porEndereco = (a, b) => chaveEndereco(a.endereco).localeCompare(chaveEndereco(b.endereco)) || a.descricao.localeCompare(b.descricao, 'pt-BR')
+  const naoContadas = useMemo(() => (itens || []).filter((i) => !i.c[1]).sort(porEndereco), [itens])
+  const listaDup = useMemo(() => (itens || []).filter((i) => duplicadas.has(i.id)).sort((a, b) => duplicadas.get(a.id) - duplicadas.get(b.id) || porEndereco(a, b)), [itens, duplicadas])
+  const exportar = (lista, sufixo) => alteracoesInventario(inv.id)
+    .then((h) => exportarExcel(lista, [inv?.descricao, sufixo].filter(Boolean).join('_'), h)).catch((e) => setErro(e.message))
   const visiveis = useMemo(() => {
     if (!itens) return []
     return itens
@@ -159,8 +165,12 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         <div className="iq-chips">
           {SITUACOES.map(([k, nome]) => <button type="button" key={k} aria-pressed={sit === k} className={`iq-chip ${sit === k ? 'ativo' : ''}`} onClick={() => setSit(sit === k ? '' : k)}>{nome}{k === 'DUPLICADA' && duplicadas.size ? ` (${duplicadas.size})` : ''}</button>)}
         </div>
-        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => alteracoesInventario(inv.id).then((h) => exportarExcel(visiveis, inv?.descricao, h)).catch((e) => setErro(e.message))}>
+        <button type="button" className="iq-btn sec peq" disabled={!visiveis.length} onClick={() => exportar(visiveis, '')}>
           <Download size={16} /> Exportar Excel ({visiveis.length})</button>
+        <button type="button" className="iq-btn sec peq" disabled={!naoContadas.length} onClick={() => exportar(naoContadas, 'nao_contadas')}>
+          <Download size={16} /> Não contadas ({naoContadas.length})</button>
+        <button type="button" className="iq-btn sec peq" disabled={!listaDup.length} onClick={() => exportar(listaDup, 'possiveis_duplicadas')}>
+          <Download size={16} /> Possíveis duplicadas ({listaDup.length})</button>
       </div>
 
       {erro && <div className="iq-alerta" role="alert">{erro}</div>}
