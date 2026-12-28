@@ -52,6 +52,12 @@ export async function historico(itemId) {
   return data
 }
 
+/** Histórico de todas as peças do inventário (para o Excel: valor antes x depois). */
+export async function alteracoesInventario(inventarioId) {
+  return todas('inv_alteracoes', 'id, item_id, tipo, detalhe, registrado_por_nome, registrado_em, inv_itens!inner(inventario_id)',
+    (q) => q.eq('inv_itens.inventario_id', inventarioId))
+}
+
 async function rpc(nome, args) {
   const { data, error } = await supabase.rpc(nome, args)
   falhou(error)

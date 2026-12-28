@@ -4,7 +4,7 @@ import '../inspecao/inspecao.css'
 import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
-import { cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
+import { alteracoesInventario, cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
 import { exportarExcel, possiveisDuplicadas, semInformacao } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
 import { andar, bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, medidasCarac, norm, nota, num, prateleira, situacao, trecho } from './busca'
@@ -159,7 +159,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         <div className="iq-chips">
           {SITUACOES.map(([k, nome]) => <button type="button" key={k} aria-pressed={sit === k} className={`iq-chip ${sit === k ? 'ativo' : ''}`} onClick={() => setSit(sit === k ? '' : k)}>{nome}{k === 'DUPLICADA' && duplicadas.size ? ` (${duplicadas.size})` : ''}</button>)}
         </div>
-        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => exportarExcel(visiveis, inv?.descricao).catch((e) => setErro(e.message))}>
+        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => alteracoesInventario(inv.id).then((h) => exportarExcel(visiveis, inv?.descricao, h)).catch((e) => setErro(e.message))}>
           <Download size={16} /> Exportar Excel ({visiveis.length})</button>
       </div>
 
