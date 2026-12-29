@@ -37,7 +37,9 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
 - Carga `supabase/cargas/20261229_inventario_planilha_manufatura.sql` (uma vez, depois da migration `20261229120000`): peso = coluna W ("Total") da
   planilha de 23/12/2026; fibra com **um item por material** (20 fardos -> 9); 13 fios/molas novos; 12 rolos de base no 1450150001
   FELTRO BASE BRUTO UN, 1 unidade cada. No Oracle: MWInventario **010**, antes do próximo sync (senão ele devolve os pesos e fardos antigos).
-- Base crua em UN com quantidade 1: medir não troca a quantidade pela área (a metragem dos relatórios continua comp. × larg.).
+- **Base de feltro em UN = 1 unidade por cadastro** (migration `20261229140000`, função interna `inv_base_un`: unidade UN e categoria BASE_CRUA ou material
+  1450150001). Cadastrar e contar gravam quantidade 1; a medida fica em comprimento/largura e a metragem dos relatórios continua comp. × larg. Antes gravava a área
+  (9,40 × 1,88 = "17,672 UN"): 22 peças corrigidas por `supabase/cargas/20261229_inventario_base_unidade.sql`; no Oracle, MWInventario **011** antes do próximo sync.
 - **Cadastrar item de peso** (migration `20261229130000`): só nome, peso e observação; sem endereço, medida nem código do CIGAM (não é necessário agora, usuário 29/12/2026; dá para ligar depois em "Definir material"). Nome repetido
   na categoria é recusado ("Use Pesar"). Depois de cadastrar, abre a janela Pesar para os próximos pesos. As demais categorias seguem exigindo o material.
 - **Cliente pelo código**: `carregar` liga `cliente_codigo` ao cadastro `clientes` (6 dígitos) em `item.cli`; cartão, busca e os dois Excel usam nome,

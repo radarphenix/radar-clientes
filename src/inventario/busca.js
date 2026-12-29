@@ -78,7 +78,7 @@ export const codigoCliente = (i) => i.cliente_codigo || (/^\s*\d{3,6}\s*$/.test(
 export const nomeCliente = (i) => (codigoCliente(i) === String(i.cliente_nome || '').trim() ? '' : i.cliente_nome) || i.cli?.cliente || ''
 
 /** Base crua em unidade (FELTRO BASE BRUTO UN): a quantidade é o nº de peças, não a área. */
-export const emUnidade = (i) => i.categoria === 'BASE_CRUA' && i.unidade === 'UN' && Number(i.quantidade) === 1
+export const emUnidade = (i) => i.unidade === 'UN' && (i.categoria === 'BASE_CRUA' || i.cd_material === '1450150001') && Number(i.quantidade) === 1
 
 export function medidaTexto(i) {
   if (i.tipo_contagem === 'PESO') return i.quantidade != null ? `Planilha ${num(i.quantidade)} kg` : 'Planilha sem peso'
