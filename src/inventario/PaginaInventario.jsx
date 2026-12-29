@@ -7,7 +7,7 @@ import './inventario.css'
 import { alteracoesInventario, cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais, pesar, removerPesagem } from './api'
 import { exportarExcel, exportarPorEndereco, possiveisDuplicadas, semInformacao } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
-import { andar, bateCampo, bateMedida, chaveEndereco, divergente, emUnidade, medidaTexto, medidasCarac, nomeCliente, norm, nota, num, prateleira, situacao, trecho } from './busca'
+import { andar, bateCampo, bateMedida, chaveEndereco, codigoCliente, divergente, emUnidade, medidaTexto, medidasCarac, nomeCliente, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
 const SITUACOES = [
   ['FALTA', 'Falta conferir'],
@@ -196,7 +196,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                 <div className="inv-item-texto">
                   <strong><Trecho v={i.descricao} b={busca} />{!i.identificador && i.complemento && <small className="inv-compl"> · <Trecho v={i.complemento} b={busca} /></small>}</strong>
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
-                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, nomeCliente(i) && <Trecho key="n" v={nomeCliente(i)} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
+                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([codigoCliente(i) && <CampoG key="c" rot="Cliente" v={codigoCliente(i)} b={busca} />, nomeCliente(i) && <Trecho key="n" v={nomeCliente(i)} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
                   <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}{duplicadas.has(i.id) ? ` · ${semInformacao(i) && !i.c[nr] ? 'sem lote, igual a outra lançada' : 'medida igual'} (grupo ${duplicadas.get(i.id)})` : ''}</span>
                   <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') + (i.tipo_contagem === 'PESO' ? ' kg' : '') : ''}{i.pes[n]?.length > 1 ? ` (${i.pes[n].length} pesos)` : ''}</b>)}</span>

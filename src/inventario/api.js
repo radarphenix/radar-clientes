@@ -1,6 +1,7 @@
 // Estoque -> Inventário (conferência rápida). Dados vêm do Oracle pelo MWInventarioSync; gravação só pelas funções inv_*.
 // Contrato em ../../INVENTARIO.md.
 import { supabase } from '../supabaseClient'
+import { codigoCliente } from './busca'
 
 function falhou(error) {
   if (!error) return
@@ -42,14 +43,14 @@ export async function carregar(inventarioId) {
 // Pedido 29/12/2026 (relatórios). Falha aqui não impede a contagem: a peça só fica sem os dados do cadastro.
 const cod6 = (c) => { const t = String(c ?? '').trim(); return /^\d+$/.test(t) ? t.padStart(6, '0') : t }
 async function ligarClientes(itens) {
-  const codigos = [...new Set(itens.map((i) => cod6(i.cliente_codigo)).filter(Boolean))]
+  const codigos = [...new Set(itens.map((i) => cod6(codigoCliente(i))).filter(Boolean))]
   const mapa = new Map()
   for (let k = 0; k < codigos.length; k += 200) {
     const { data, error } = await supabase.from('clientes').select('codigo_cliente, cliente, cidade, uf, codigo_representante').in('codigo_cliente', codigos.slice(k, k + 200).flatMap((c) => [c, c.replace(/^0+/, '')]))
     if (error) { console.warn('Inventário: cadastro de clientes não carregou', error.message); return }
     for (const c of data) mapa.set(cod6(c.codigo_cliente), c)
   }
-  for (const i of itens) i.cli = mapa.get(cod6(i.cliente_codigo)) || null
+  for (const i of itens) i.cli = mapa.get(cod6(codigoCliente(i))) || null
 }
 
 export async function materiais() {

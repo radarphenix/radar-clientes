@@ -1,7 +1,7 @@
 // Inventário: relatório para exportar (Excel) e peças possivelmente duplicadas.
 // Pedido 28/12/2026: gramatura ("1400 gr") e CFM ("261,1 cfm") anotados na observação viram colunas;
 // peça dobrada pode ter sido lançada de novo: sem lote/identificador, não conferida e com a mesma medida de outra = "possível duplicada".
-import { andar as andarDe, chaveEndereco, medidasCarac, nomeCliente, prateleira as prateleiraDe } from './busca'
+import { andar as andarDe, chaveEndereco, codigoCliente, medidasCarac, nomeCliente, prateleira as prateleiraDe } from './busca'
 
 const numBr = (s) => Number(String(s).replace(',', '.'))
 
@@ -122,11 +122,11 @@ export async function exportarExcel(itens, nomeInventario, alteracoes = []) {
   const linhas = itens.map((i) => {
     const mt = metragem(i), o = orig.get(i.id) || {}
     return [situacao(i), i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
-      i.cliente_codigo, nomeCliente(i), i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, mt.m2, mt.ml, gramatura(i), cfm(i), i.configurador, caracGramatura(i), caracCfm(i), i.cd_carac, i.endereco,
+      codigoCliente(i), nomeCliente(i), i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, mt.m2, mt.ml, gramatura(i), cfm(i), i.configurador, caracGramatura(i), caracCfm(i), i.cd_carac, i.endereco,
       sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.origem, i.cadastrar_cigam ? 'Sim' : '', i.observacao,
       ant(i, 'material', [i.cd_material, i.descricao].filter(Boolean).join(' ')), ant(i, 'endereco', i.endereco), ant(i, 'lote', i.lote), ant(i, 'cliente', i.cliente_codigo), ant(i, 'pedido', i.pedido),
       ant(i, 'comprimento', n(i.comprimento)), ant(i, 'largura', n(i.largura)), ant(i, 'gramatura', gramatura(i)), ant(i, 'cfm', cfm(i)), o.obs ? 'Sim' : '', (porItem.get(i.id) || []).join(' | '),
-      i.cli?.cliente || (i.cliente_codigo ? 'código não está no cadastro do Radar' : ''), i.cli?.cidade, i.cli?.uf, i.cli?.codigo_representante,
+      i.cli?.cliente, i.cli?.cidade, i.cli?.uf, i.cli?.codigo_representante,
       ...[1, 2, 3].flatMap((k) => [i.c?.[k]?.achou ? n(i.c[k].quantidade) : null, (i.pes?.[k] || []).map((p) => Number(p.peso).toLocaleString('pt-BR', { maximumFractionDigits: 3 })).join(' + ')])]
   })
   const XLSX = await import('xlsx')
@@ -245,7 +245,7 @@ export async function exportarPorEndereco(itens, nomeInventario, alteracoes = []
       const f = faixa(x)
       if (f !== atual) { atual = f; const r = w.addRow([f]); w.mergeCells(r.number, 1, r.number, colL.length); pinta(r, 'FFD9E1F2', true) }
       const i = x.i
-      const r = w.addRow([i.endereco || 'sem endereço', x.sit, i.cd_material, i.descricao, i.complemento, i.lote, i.cliente_codigo, nomeCliente(i), [i.cli?.cidade, i.cli?.uf].filter(Boolean).join(' / '), x.medida, x.m2, gramatura(i), cfm(i),
+      const r = w.addRow([i.endereco || 'sem endereço', x.sit, i.cd_material, i.descricao, i.complemento, i.lote, codigoCliente(i), nomeCliente(i), [i.cli?.cidade, i.cli?.uf].filter(Boolean).join(' / '), x.medida, x.m2, gramatura(i), cfm(i),
         x.dup ? `grupo ${x.dup}` : '', x.antes, i.observacao])
       r.eachCell({ includeEmpty: true }, (c) => { c.border = borda; c.alignment = { vertical: 'top', wrapText: c.col === 4 || c.col === 8 || c.col === 16 } })
       r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR[x.sit] } }

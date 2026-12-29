@@ -1619,7 +1619,7 @@ Só para administradores. Escolha **Contagem 1, 2 ou C3** e quem está contando.
 falar (material, pedido, lote, código do cliente, medida como 4,20 ou 420, ou endereço P1-A-1): a peça aparece na hora.
 - **Conferido**: achou com a medida da foto. **Medir**: achou e informa a medida real. **Não achou**. **Desfazer** volta atrás.
 - **Pesar** (fios, molas, fibra, cola): digite o peso e Enter; repita para cada fardo, caixa ou carretel do mesmo material. O total é a soma e aparece no cartão (ex. "C1 ✓ 557 kg (2 pesos)"). Peso errado: abra **Pesos** e use a lixeira. **Igual à planilha** aceita o peso da planilha sem pesar.
-- Peça com código de cliente mostra o nome do cadastro; os Excel trazem também cidade, UF e representante.
+- Peça com código de cliente mostra o nome do cadastro; os Excel trazem também cidade, UF e representante. Código que não está no cadastro sai só com o número digitado.
 - Os botões de Excel ficam sempre à vista, abaixo dos filtros. O colorido é o **Relatório por endereço**.
 - **Definir material** (peças das planilhas, sem identificador do CIGAM): escolhe o nome padrão do CIGAM; o nome antigo (ex. P.D) fica ao lado. Depois o botão vira **Trocar material**, para corrigir a escolha.
 - Peça cadastrada no Radar já fica conferida na contagem em uso (item de peso: use Pesar depois de cadastrar).

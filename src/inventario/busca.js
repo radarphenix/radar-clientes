@@ -37,7 +37,7 @@ function medidas(t) {
 export function nota(item, texto) {
   const t = norm(texto)
   if (!t) return 1
-  const campos = [item.cd_material, item.pedido, item.lote, item.cliente_codigo, item.identificador]
+  const campos = [item.cd_material, item.pedido, item.lote, codigoCliente(item), item.identificador]
   let n = 0
   for (const c of campos) {
     const v = norm(c)
@@ -72,8 +72,10 @@ export function divergente(item) {
 
 export const num = (v, d = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }))
 
+// peça das planilhas com o código escrito no campo do nome ("2271"): vale como código
+export const codigoCliente = (i) => i.cliente_codigo || (/^\s*\d{3,6}\s*$/.test(i.cliente_nome || '') ? i.cliente_nome.trim() : '')
 /** Nome do cliente: o anotado na peça ou, se vazio, o do cadastro de clientes (pelo código). */
-export const nomeCliente = (i) => i.cliente_nome || i.cli?.cliente || ''
+export const nomeCliente = (i) => (codigoCliente(i) === String(i.cliente_nome || '').trim() ? '' : i.cliente_nome) || i.cli?.cliente || ''
 
 /** Base crua em unidade (FELTRO BASE BRUTO UN): a quantidade é o nº de peças, não a área. */
 export const emUnidade = (i) => i.categoria === 'BASE_CRUA' && i.unidade === 'UN' && Number(i.quantidade) === 1

@@ -40,7 +40,8 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
 - Base crua em UN com quantidade 1: medir não troca a quantidade pela área (a metragem dos relatórios continua comp. × larg.).
 - Item de peso cadastrado no Radar não nasce conferido: primeiro se lança o peso.
 - **Cliente pelo código**: `carregar` liga `cliente_codigo` ao cadastro `clientes` (6 dígitos) em `item.cli`; cartão, busca e os dois Excel usam nome,
-  cidade, UF e representante. O nome anotado na peça tem preferência. Nada é gravado na peça. Peça só com nome abreviado, sem código, não cruza.
+  cidade, UF e representante. O nome anotado na peça tem preferência. Nada é gravado na peça. Código escrito no campo do nome (planilhas, ex. "2271") vale como código (`codigoCliente` em `busca.js`).
+  Código fora do cadastro sai só com o código digitado, sem aviso (decisão do usuário, 29/12/2026).
 - Botões de Excel ficam fora dos filtros, sempre à vista.
 
 ## Acessos
