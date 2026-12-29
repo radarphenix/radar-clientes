@@ -234,10 +234,18 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         salvar={(p) => acao(janela.item, () => editar(janela.item.id, p), `Material definido: ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'hist' && <JanelaHistorico item={janela.item} fechar={() => setJanela(null)} />}
       {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} layout={layout} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
+        salvarPeso={async ({ peso, ...p }) => {   // erro volta para a janela, sem perder o que foi digitado
+          const id = await cadastrar({ inventario_id: invId, ...p })
+          let falha = ''
+          if (peso) try { await pesar({ item_id: id, nr, peso, contado_por: contadoPor }) } catch (e) { falha = e.message }
+          await recarregar(); limpar()
+          setAviso(`Cadastrado: ${p.descricao}.`); setErro(falha)
+          setJanela({ t: 'pesar', item: { id, descricao: p.descricao, tipo_contagem: 'PESO' } })
+        }}
         salvar={(p) => acao(null, async () => {
           const id = await cadastrar({ inventario_id: invId, ...p })
-          if (!categorias.find((c) => c.k === p.categoria)?.peso) await contar({ item_id: id, nr, achou: true, contado_por: contadoPor })   // peça cadastrada já nasce conferida (pedido 28/12/2026)
-        }, categorias.find((c) => c.k === p.categoria)?.peso ? 'Material cadastrado. Agora use Pesar para lançar os pesos.' : `Peça cadastrada e conferida (C${nr}), marcada "cadastrar no CIGAM".`).then(() => { setJanela(null); limpar() })} />}
+          await contar({ item_id: id, nr, achou: true, contado_por: contadoPor })   // peça cadastrada já nasce conferida (pedido 28/12/2026)
+        }, `Peça cadastrada e conferida (C${nr}), marcada "cadastrar no CIGAM".`).then(() => { setJanela(null); limpar() })} />}
     </div>
   )
 }
@@ -276,6 +284,9 @@ function JanelaMedir({ item, nr, fechar, salvar }) {
   )
 }
 
+// aceita 276,6 / 276.6 / 1.146,91
+const lerPeso = (t) => Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+
 // Vários pesos no mesmo material (29/12/2026): cada peso é gravado na hora e o total da contagem é a soma. Enter lança e volta ao campo.
 function JanelaPesar({ item, nr, fechar, recarregar, incluir }) {
   const [peso, setPeso] = useState('')
@@ -286,8 +297,7 @@ function JanelaPesar({ item, nr, fechar, recarregar, incluir }) {
   useEffect(() => { campo.current?.focus() }, [])   // depois do showModal, que põe o foco no Fechar (Enter fechava a janela)
   const lista = item.pes?.[nr] || []
   const total = lista.reduce((t, p) => t + Number(p.peso), 0)
-  // aceita 276,6 / 276.6 / 1.146,91
-  const valor = Number(peso.includes(',') ? peso.replace(/\./g, '').replace(',', '.') : peso)
+  const valor = lerPeso(peso)
   const valido = peso.trim() !== '' && valor > 0
   const kg = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg`
   async function rodar(fn, depois) {
@@ -332,7 +342,7 @@ function JanelaEditar({ item, layout, nr, podeConferir, fechar, salvar }) {
         salvar({ ...Object.fromEntries(mudou.map(([k]) => [k, v[k]])), ...(end ? end.payload : {}) }, conf)
       }}>
         <fieldset className="mq-grade">
-          {EDITAVEIS.map(([k, r]) => <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} autoFocus={k === 'endereco'}
+          {EDITAVEIS.filter(([k]) => item.tipo_contagem !== 'PESO' || !DECIMAIS.has(k)).map(([k, r]) => <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} autoFocus={k === 'endereco'}
             inputMode={DECIMAIS.has(k) ? 'decimal' : undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
           {end && <PreviaEndereco end={end} />}
         </fieldset>
@@ -379,7 +389,7 @@ function JanelaHistorico({ item, fechar }) {
   )
 }
 
-function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }) {
+function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar, salvarPeso }) {
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
   const [mat, setMat] = useState(null)
@@ -388,26 +398,44 @@ function JanelaCadastro({ texto, layout, categorias, categoria, fechar, salvar }
   const [v, setV] = useState({ lote: ehMedida ? '' : texto || '', cliente_codigo: '', cliente_nome: '', pedido: '', comprimento: '', largura: '', gramatura: '', cfm: '', endereco: '', observacao: '' })
   useEffect(() => { materiais().then(setLista).catch((e) => setErro(e.message)) }, [])
   const end = String(v.endereco || '').trim() ? montarEndereco(v, layout) : null
-  const pronto = mat && cat && !end?.bloqueio
+  // fio, mola, fibra, cola: só nome, peso e observação (sem endereço, medidas nem código do CIGAM: usuário, 29/12/2026)
+  const ehPeso = !!categorias.find((c) => c.k === cat)?.peso
+  const [nome, setNome] = useState(ehMedida ? '' : texto || '')
+  const [peso, setPeso] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const kg = lerPeso(peso)
+  const pronto = ehPeso ? nome.trim() && (!peso.trim() || kg > 0) && !ocupado : mat && cat && !end?.bloqueio
+  async function enviar(e) {
+    e.preventDefault()
+    if (!pronto) return
+    if (!ehPeso) return salvar({ ...v, ...(end ? end.payload : {}), cd_material: mat.cd_material, categoria: cat })
+    setOcupado(true)
+    try { await salvarPeso({ categoria: cat, descricao: nome.trim(), observacao: v.observacao, peso: peso.trim() ? kg : null }) }
+    catch (x) { setErro(x.message); setOcupado(false) }
+  }
   return (
-    <Janela titulo="Cadastrar peça não encontrada" sub="Fica só no inventário, marcada “cadastrar no CIGAM”." fechar={fechar}>
+    <Janela titulo={ehPeso ? 'Cadastrar material por peso' : 'Cadastrar peça não encontrada'} sub={ehPeso ? 'Só nome e peso. Não precisa de código do CIGAM.' : 'Fica só no inventário, marcada “cadastrar no CIGAM”.'} fechar={fechar}>
       {erro && <div className="iq-alerta">{erro}</div>}
-      <form onSubmit={(e) => { e.preventDefault(); if (pronto) salvar({ ...v, ...(end ? end.payload : {}), cd_material: mat.cd_material, categoria: cat }) }}>
+      <form onSubmit={enviar}>
         <fieldset className="mq-grade">
-          <EscolherMaterial lista={lista} mat={mat} setMat={setMat} />
           <label className="mq-campo medio"><span>Categoria *</span>
             <select className="iq-select" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="">Escolha</option>
               {categorias.map((c) => <option key={c.k} value={c.k}>{c.nome}</option>)}
             </select></label>
-          {[['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'], ['pedido', 'Pedido / série'],
+          {ehPeso && <Campo rotulo="Nome do material *" largo placeholder="ex. FIO MONOSUISSE 20-70 H 0,70" maxLength={200} value={nome} onChange={(e) => setNome(e.target.value)} />}
+          {ehPeso && <Campo rotulo="Peso (kg)" inputMode="decimal" autoComplete="off" value={peso} onChange={(e) => setPeso(e.target.value)} />}
+          {ehPeso && <Campo rotulo="Observação" largo value={v.observacao} onChange={(e) => setV({ ...v, observacao: e.target.value })} />}
+          {cat && !ehPeso && <EscolherMaterial lista={lista} mat={mat} setMat={setMat} />}
+          {cat && !ehPeso && [['lote', 'Lote'], ['cliente_codigo', 'Código do cliente'], ['cliente_nome', 'Nome do cliente'], ['pedido', 'Pedido / série'],
             ['comprimento', 'Comprimento (m)'], ['largura', 'Largura (m)'], ['gramatura', 'Gramatura (g/m²)'], ['cfm', 'CFM'],
             ['endereco', 'Endereço: 1º vão (ex. P1-A-1) ou local livre (ex. TELAS EM PROCESSO)'], ['observacao', 'Observação']].map(([k, r]) =>
             <Campo key={k} rotulo={r} largo={k === 'observacao' || k === 'cliente_nome'} inputMode={DECIMAIS.has(k) ? 'decimal' : undefined}
               value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />)}
-          {end && <PreviaEndereco end={end} />}
+          {!ehPeso && end && <PreviaEndereco end={end} />}
         </fieldset>
-        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!pronto}>Cadastrar</button></div>
+        {!cat && <p className="mq-dica">Escolha a categoria para ver os campos.</p>}
+        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!pronto}>{ehPeso && kg > 0 ? 'Cadastrar e lançar peso' : 'Cadastrar'}</button></div>
       </form>
     </Janela>
   )

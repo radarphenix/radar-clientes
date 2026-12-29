@@ -38,7 +38,8 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
   planilha de 23/12/2026; fibra com **um item por material** (20 fardos -> 9); 13 fios/molas novos; 12 rolos de base no 1450150001
   FELTRO BASE BRUTO UN, 1 unidade cada. No Oracle: MWInventario **010**, antes do próximo sync (senão ele devolve os pesos e fardos antigos).
 - Base crua em UN com quantidade 1: medir não troca a quantidade pela área (a metragem dos relatórios continua comp. × larg.).
-- Item de peso cadastrado no Radar não nasce conferido: primeiro se lança o peso.
+- **Cadastrar item de peso** (migration `20261229130000`): só nome, peso e observação; sem endereço, medida nem código do CIGAM (não é necessário agora, usuário 29/12/2026; dá para ligar depois em "Definir material"). Nome repetido
+  na categoria é recusado ("Use Pesar"). Depois de cadastrar, abre a janela Pesar para os próximos pesos. As demais categorias seguem exigindo o material.
 - **Cliente pelo código**: `carregar` liga `cliente_codigo` ao cadastro `clientes` (6 dígitos) em `item.cli`; cartão, busca e os dois Excel usam nome,
   cidade, UF e representante. O nome anotado na peça tem preferência. Nada é gravado na peça. Código escrito no campo do nome (planilhas, ex. "2271") vale como código (`codigoCliente` em `busca.js`).
   Código fora do cadastro sai só com o código digitado, sem aviso (decisão do usuário, 29/12/2026).
