@@ -27,6 +27,22 @@ Tabelas: `inv_inventarios` (id = id do Oracle, `foto_em` = foto do saldo da aber
 - Desfazer contagem: quem conferiu ou `inventario.admin`.
 - Endereço editado fica só no inventário (levar ao Recebimento/Corte: ajuste posterior, decisão do usuário).
 
+## Vários pesos no mesmo material e clientes (29/12/2026)
+
+- Item de `tipo_contagem = 'PESO'` (fio, mola, fibra, cola): botão **Pesar**. Cada peso é uma linha em `inv_pesagens` (item, nr, peso, observação),
+  gravada por `inv_pesar` e removida por `inv_remover_pesagem`; a **soma** vira a quantidade da contagem em `inv_contagens` (e "Pesagens: a + b" na
+  observação dela). O sync não mudou: leva o total e o texto. `inv_contar` recusa item que já tem pesagem; `inv_desfazer_contagem` apaga as pesagens.
+- "Cn desfeita" no início do histórico é o texto que o MWInventarioSync lê para apagar a contagem no Oracle: não mudar.
+- **Igual à planilha**: aceita o peso de referência como contado. O peso da planilha nunca entra sozinho como contagem.
+- Carga `supabase/cargas/20261229_inventario_planilha_manufatura.sql` (uma vez, depois da migration `20261229120000`): peso = coluna W ("Total") da
+  planilha de 23/12/2026; fibra com **um item por material** (20 fardos -> 9); 13 fios/molas novos; 12 rolos de base no 1450150001
+  FELTRO BASE BRUTO UN, 1 unidade cada. No Oracle: MWInventario **010**, antes do próximo sync (senão ele devolve os pesos e fardos antigos).
+- Base crua em UN com quantidade 1: medir não troca a quantidade pela área (a metragem dos relatórios continua comp. × larg.).
+- Item de peso cadastrado no Radar não nasce conferido: primeiro se lança o peso.
+- **Cliente pelo código**: `carregar` liga `cliente_codigo` ao cadastro `clientes` (6 dígitos) em `item.cli`; cartão, busca e os dois Excel usam nome,
+  cidade, UF e representante. O nome anotado na peça tem preferência. Nada é gravado na peça. Peça só com nome abreviado, sem código, não cruza.
+- Botões de Excel ficam fora dos filtros, sempre à vista.
+
 ## Acessos
 
 `inventario` (ver), `inventario.contar`, `inventario.admin`. Padrão: **só admin** (decisão do usuário, 23/12/2026).

@@ -54,3 +54,12 @@
 .inv-previa { display: flex; flex-direction: column; gap: 4px; background: #f3f7ff; border: 1px solid #d6e2f5; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
 .inv-previa .inv-aviso { color: #8a5a00; }
 .inv-previa .inv-erro { color: #b42318; font-weight: 600; }
+
+/* vários pesos no mesmo material */
+.inv-pesos { list-style: none; margin: 12px 0 0; padding: 0; max-height: 40vh; overflow: auto; border: 1px solid var(--iq-borda); border-radius: 10px; }
+.inv-pesos li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--iq-borda); }
+.inv-pesos li:last-child { border-bottom: 0; }
+.inv-pesos span { min-width: 0; overflow-wrap: anywhere; }
+.inv-pesos-total { margin: 12px 0 0; font-size: 16px; color: var(--iq-titulo); }
+.inv-exportar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.inv-pesar .eq-janela-rodape { position: static; border: 0; padding: 10px 0 0; margin: 0; }

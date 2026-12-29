@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ClipboardCheck, Download, History, Pencil, Plus, Search, Tag, Undo2, X } from 'lucide-react'
+import { Check, ClipboardCheck, Download, History, Pencil, Plus, Scale, Search, Tag, Trash2, Undo2, X } from 'lucide-react'
 import '../inspecao/inspecao.css'
 import '../maquinas/maquinas.css'
 import '../equipamentos/equipamentos.css'
 import './inventario.css'
-import { alteracoesInventario, cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais } from './api'
+import { alteracoesInventario, cadastrar, carregar, contar, desfazer, editar, historico, inventarios, materiais, pesar, removerPesagem } from './api'
 import { exportarExcel, exportarPorEndereco, possiveisDuplicadas, semInformacao } from './relatorio'
 import { calcular, lerLayout, RegexNotaFora, resumir } from './endereco'
-import { andar, bateCampo, bateMedida, chaveEndereco, divergente, medidaTexto, medidasCarac, norm, nota, num, prateleira, situacao, trecho } from './busca'
+import { andar, bateCampo, bateMedida, chaveEndereco, divergente, emUnidade, medidaTexto, medidasCarac, nomeCliente, norm, nota, num, prateleira, situacao, trecho } from './busca'
 
 const SITUACOES = [
   ['FALTA', 'Falta conferir'],
@@ -61,7 +61,7 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
 
   const categorias = useMemo(() => {
     const m = new Map()
-    for (const i of itens || []) m.set(i.categoria, { k: i.categoria, nome: i.desc_categoria || i.categoria, n: (m.get(i.categoria)?.n || 0) + 1 })
+    for (const i of itens || []) m.set(i.categoria, { k: i.categoria, nome: i.desc_categoria || i.categoria, peso: i.tipo_contagem === 'PESO', n: (m.get(i.categoria)?.n || 0) + 1 })
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   }, [itens])
   const prateleiras = useMemo(() => {
@@ -165,15 +165,18 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
         <div className="iq-chips">
           {SITUACOES.map(([k, nome]) => <button type="button" key={k} aria-pressed={sit === k} className={`iq-chip ${sit === k ? 'ativo' : ''}`} onClick={() => setSit(sit === k ? '' : k)}>{nome}{k === 'DUPLICADA' && duplicadas.size ? ` (${duplicadas.size})` : ''}</button>)}
         </div>
+      </div>
+      {/* sempre à vista (29/12/2026): no fim dos filtros o usuário não achava o relatório */}
+      <div className="inv-exportar" role="group" aria-label="Baixar Excel">
+        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => alteracoesInventario(inv.id)
+          .then((h) => exportarPorEndereco(itens, inv?.descricao, h)).catch((e) => setErro(e.message))}>
+          <Download size={16} /> Relatório por endereço (Excel colorido)</button>
         <button type="button" className="iq-btn sec peq" disabled={!visiveis.length} onClick={() => exportar(visiveis, '')}>
           <Download size={16} /> Exportar Excel ({visiveis.length})</button>
         <button type="button" className="iq-btn sec peq" disabled={!naoContadas.length} onClick={() => exportar(naoContadas, 'nao_contadas')}>
           <Download size={16} /> Não contadas ({naoContadas.length})</button>
         <button type="button" className="iq-btn sec peq" disabled={!listaDup.length} onClick={() => exportar(listaDup, 'possiveis_duplicadas')}>
           <Download size={16} /> Possíveis duplicadas ({listaDup.length})</button>
-        <button type="button" className="iq-btn sec peq" disabled={!itens?.length} onClick={() => alteracoesInventario(inv.id)
-          .then((h) => exportarPorEndereco(itens, inv?.descricao, h)).catch((e) => setErro(e.message))}>
-          <Download size={16} /> Relatório por endereço</button>
       </div>
 
       {erro && <div className="iq-alerta" role="alert">{erro}</div>}
@@ -193,16 +196,18 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
                 <div className="inv-item-texto">
                   <strong><Trecho v={i.descricao} b={busca} />{!i.identificador && i.complemento && <small className="inv-compl"> · <Trecho v={i.complemento} b={busca} /></small>}</strong>
                   <span>{juntar([i.cd_material && <CampoG key="m" rot="Mat." v={i.cd_material} b={busca} />, i.identificador && <CampoG key="i" rot="Ident." v={i.identificador} b={busca} />, i.lote && <CampoG key="l" rot="Lote" v={i.lote} b={busca} />])}</span>
-                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, i.cliente_nome && <Trecho key="n" v={i.cliente_nome} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
+                  {(i.cliente_codigo || i.cliente_nome || i.pedido) && <span>{juntar([i.cliente_codigo && <CampoG key="c" rot="Cliente" v={i.cliente_codigo} b={busca} />, nomeCliente(i) && <Trecho key="n" v={nomeCliente(i)} b={busca} />, i.pedido && <CampoG key="p" rot="Pedido" v={i.pedido} b={busca} />])}</span>}
                   <span className="inv-medida"><Medida i={i} b={busca} /></span>
                   <span className="inv-end"><Trecho v={i.endereco ? resumir(i.endereco) : 'Sem endereço'} b={busca} /> · {i.desc_categoria}{i.origem === 'POS_ABERTURA' ? ' · após abertura' : i.origem === 'RADAR' ? ' · cadastrada no Radar' : ''}{duplicadas.has(i.id) ? ` · ${semInformacao(i) && !i.c[nr] ? 'sem lote, igual a outra lançada' : 'medida igual'} (grupo ${duplicadas.get(i.id)})` : ''}</span>
-                  <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null && i.tipo_contagem !== 'PESO' ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') : ''}</b>)}</span>
+                  <span className="inv-cs">{[1, 2, 3].map((n) => i.c[n] && <b key={n} className={i.c[n].achou ? 'ok' : 'nao'}>C{n} {i.c[n].achou ? '✓' : '✗'}{i.c[n].achou && i.c[n].quantidade != null ? ' ' + Number(i.c[n].quantidade).toLocaleString('pt-BR') + (i.tipo_contagem === 'PESO' ? ' kg' : '') : ''}{i.pes[n]?.length > 1 ? ` (${i.pes[n].length} pesos)` : ''}</b>)}</span>
                 </div>
                 {podeContar && aberto && <div className="inv-acoes">
+                  {i.tipo_contagem === 'PESO' && <button type="button" className={`iq-btn ${c ? 'sec peq' : 'prim inv-ok'}`} disabled={!!ocupado} onClick={() => setJanela({ t: 'pesar', item: i })}><Scale size={c ? 15 : 18} /> {c ? 'Pesos' : 'Pesar'}</button>}
                   {c ? <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => acao(i, () => desfazer(i.id, nr), `C${nr} desfeita: ${i.descricao}`)}><Undo2 size={15} /> Desfazer C{nr}</button>
                     : <>
-                      <button type="button" className="iq-btn prim inv-ok" disabled={!!ocupado} onClick={() => conferir(i, true)}><Check size={18} /> Conferido</button>
-                      <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => setJanela({ t: 'medir', item: i })}>Medir</button>
+                      {i.tipo_contagem === 'PESO' ? i.quantidade != null && <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => conferir(i, true)}><Check size={15} /> Igual à planilha</button> : <>
+                        <button type="button" className="iq-btn prim inv-ok" disabled={!!ocupado} onClick={() => conferir(i, true)}><Check size={18} /> Conferido</button>
+                        <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => setJanela({ t: 'medir', item: i })}>Medir</button></>}
                       <button type="button" className="iq-btn sec peq" disabled={!!ocupado} onClick={() => conferir(i, false)}><X size={15} /> Não achou</button>
                     </>}
                   {!i.identificador && <button type="button" className={`iq-btn sec peq ${i.cd_material ? '' : 'inv-semmat'}`} onClick={() => setJanela({ t: 'material', item: i })}><Tag size={15} /> {i.cd_material ? 'Trocar material' : 'Definir material'}</button>}
@@ -216,6 +221,8 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
       )}
       {itens && <p className="iq-rodape-lista">Mostrando {Math.min(visiveis.length, 200)} de {visiveis.length} · C{nr}: {contagem.feitos} conferidas, {contagem.falta} faltam{categoria ? ' nesta categoria' : ''}</p>}
 
+      {janela?.t === 'pesar' && <JanelaPesar item={itens?.find((i) => i.id === janela.item.id) || janela.item} nr={nr} fechar={() => setJanela(null)} recarregar={recarregar}
+        incluir={(p) => pesar({ item_id: janela.item.id, nr, contado_por: contadoPor, ...p })} />}
       {janela?.t === 'medir' && <JanelaMedir item={janela.item} nr={nr} fechar={() => setJanela(null)}
         salvar={(m) => acao(janela.item, () => contar({ item_id: janela.item.id, nr, achou: true, contado_por: contadoPor, ...m }), `Conferida com medida (C${nr}): ${janela.item.descricao}`).then(() => setJanela(null))} />}
       {janela?.t === 'editar' && <JanelaEditar item={janela.item} layout={layout} nr={nr} podeConferir={!janela.item.c[nr]} fechar={() => setJanela(null)}
@@ -229,8 +236,8 @@ export default function PaginaInventario({ usuarioNome, podeContar }) {
       {janela?.t === 'novo' && <JanelaCadastro texto={janela.texto} layout={layout} categorias={categorias} categoria={categoria} fechar={() => setJanela(null)}
         salvar={(p) => acao(null, async () => {
           const id = await cadastrar({ inventario_id: invId, ...p })
-          await contar({ item_id: id, nr, achou: true, contado_por: contadoPor })   // peça cadastrada já nasce conferida (pedido 28/12/2026)
-        }, `Peça cadastrada e conferida (C${nr}), marcada "cadastrar no CIGAM".`).then(() => { setJanela(null); limpar() })} />}
+          if (!categorias.find((c) => c.k === p.categoria)?.peso) await contar({ item_id: id, nr, achou: true, contado_por: contadoPor })   // peça cadastrada já nasce conferida (pedido 28/12/2026)
+        }, categorias.find((c) => c.k === p.categoria)?.peso ? 'Material cadastrado. Agora use Pesar para lançar os pesos.' : `Peça cadastrada e conferida (C${nr}), marcada "cadastrar no CIGAM".`).then(() => { setJanela(null); limpar() })} />}
     </div>
   )
 }
@@ -252,22 +259,55 @@ function Janela({ titulo, sub, fechar, children }) {
 const Campo = ({ rotulo, largo, ...p }) => <label className={`mq-campo ${largo ? 'medio' : ''}`}><span>{rotulo}</span><input className="iq-select" {...p} /></label>
 
 function JanelaMedir({ item, nr, fechar, salvar }) {
-  const peso = item.tipo_contagem === 'PESO'
   const [comp, setComp] = useState(item.comprimento ?? '')
   const [larg, setLarg] = useState(item.largura ?? '')
-  const [qtd, setQtd] = useState('')
   const [obs, setObs] = useState('')
   return (
     <Janela titulo={`Conferir com medida (C${nr})`} sub={`${item.descricao} · ${medidaTexto(item)}`} fechar={fechar}>
-      <form onSubmit={(e) => { e.preventDefault(); salvar(peso ? { quantidade: qtd, observacao: obs } : { comprimento: comp, largura: larg, observacao: obs }) }}>
+      <form onSubmit={(e) => { e.preventDefault(); salvar({ comprimento: comp, largura: larg, observacao: obs }) }}>
         <fieldset className="mq-grade">
-          {peso ? <Campo rotulo="Peso contado (kg)" inputMode="decimal" autoFocus value={qtd} onChange={(e) => setQtd(e.target.value)} />
-            : <><Campo rotulo="Comprimento (m)" inputMode="decimal" autoFocus value={comp} onChange={(e) => setComp(e.target.value)} />
-              <Campo rotulo="Largura (m)" inputMode="decimal" value={larg} onChange={(e) => setLarg(e.target.value)} /></>}
+          <Campo rotulo="Comprimento (m)" inputMode="decimal" autoFocus value={comp} onChange={(e) => setComp(e.target.value)} />
+          <Campo rotulo="Largura (m)" inputMode="decimal" value={larg} onChange={(e) => setLarg(e.target.value)} />
           <Campo rotulo="Observação" largo value={obs} onChange={(e) => setObs(e.target.value)} />
         </fieldset>
         <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim">Confirmar</button></div>
       </form>
+    </Janela>
+  )
+}
+
+// Vários pesos no mesmo material (29/12/2026): cada peso é gravado na hora e o total da contagem é a soma. Enter lança e volta ao campo.
+function JanelaPesar({ item, nr, fechar, recarregar, incluir }) {
+  const [peso, setPeso] = useState('')
+  const [obs, setObs] = useState('')
+  const [erro, setErro] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const campo = useRef(null)
+  useEffect(() => { campo.current?.focus() }, [])   // depois do showModal, que põe o foco no Fechar (Enter fechava a janela)
+  const lista = item.pes?.[nr] || []
+  const total = lista.reduce((t, p) => t + Number(p.peso), 0)
+  // aceita 276,6 / 276.6 / 1.146,91
+  const valor = Number(peso.includes(',') ? peso.replace(/\./g, '').replace(',', '.') : peso)
+  const valido = peso.trim() !== '' && valor > 0
+  const kg = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg`
+  async function rodar(fn, depois) {
+    setOcupado(true)
+    try { await fn(); depois?.(); setErro(''); await recarregar() } catch (e) { setErro(e.message) } finally { setOcupado(false); campo.current?.focus() }
+  }
+  return (
+    <Janela titulo={`Pesar (C${nr})`} sub={`${item.descricao} · ${medidaTexto(item)}`} fechar={fechar}>
+      {erro && <div className="iq-alerta" role="alert">{erro}</div>}
+      <form className="inv-pesar" onSubmit={(e) => { e.preventDefault(); if (valido && !ocupado) rodar(() => incluir({ peso: valor, observacao: obs }), () => { setPeso(''); setObs('') }) }}>
+        <fieldset className="mq-grade">
+          <label className="mq-campo"><span>Peso (kg)</span><input ref={campo} className="iq-select" inputMode="decimal" autoFocus autoComplete="off" value={peso} onChange={(e) => setPeso(e.target.value)} /></label>
+          <Campo rotulo="Observação" placeholder="fardo 1, em uso" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} />
+        </fieldset>
+        <div className="eq-janela-rodape"><button type="submit" className="iq-btn prim" disabled={!valido || ocupado}><Plus size={17} /> Lançar peso</button></div>
+      </form>
+      {lista.length > 0 && <ul className="inv-pesos">{lista.map((p, k) => <li key={p.id}><span>{k + 1}. <b>{kg(p.peso)}</b>{p.observacao ? ` · ${p.observacao}` : ''}</span>
+        <button type="button" className="iq-icone" aria-label={`Remover ${kg(p.peso)}`} title="Remover" disabled={ocupado} onClick={() => rodar(() => removerPesagem(p.id))}><Trash2 size={16} /></button></li>)}</ul>}
+      <p className="inv-pesos-total" role="status">{lista.length ? <>Total: <b>{kg(total)}</b> em {lista.length} {lista.length === 1 ? 'peso' : 'pesos'}{item.quantidade != null ? ` · planilha ${kg(item.quantidade)} · diferença ${kg(total - item.quantidade)}` : ''}</> : 'Nenhum peso lançado nesta contagem.'}</p>
+      {!lista.length && item.c?.[nr] && <p className="mq-dica">Já há contagem sem pesagem nesta C{nr}: o primeiro peso lançado a substitui.</p>}
     </Janela>
   )
 }
@@ -392,6 +432,7 @@ function Medida({ i, b }) {
   const mc = i.tipo_contagem !== 'PESO' && (i.comprimento == null || i.largura == null) ? medidasCarac(i) : []
   if (mc.length) return <>{juntar(mc.map((x, k) => <span key={k}>{g(x.CO)} × {g(x.LA)}</span>))}{i.quantidade != null ? ` = ${num(i.quantidade)} m²` : ''}</>
   if (i.tipo_contagem === 'PESO' || i.comprimento == null || i.largura == null) return <>{medidaTexto(i)}</>
+  if (emUnidade(i)) return <>{g(i.comprimento)} × {g(i.largura)} · 1 un</>
   return <>{g(i.comprimento)} × {g(i.largura)}{i.quantidade != null ? ` = ${num(i.quantidade)} m²` : ''}</>
 }
 

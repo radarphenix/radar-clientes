@@ -1,7 +1,7 @@
 // Inventário: relatório para exportar (Excel) e peças possivelmente duplicadas.
 // Pedido 28/12/2026: gramatura ("1400 gr") e CFM ("261,1 cfm") anotados na observação viram colunas;
 // peça dobrada pode ter sido lançada de novo: sem lote/identificador, não conferida e com a mesma medida de outra = "possível duplicada".
-import { andar as andarDe, chaveEndereco, medidasCarac, prateleira as prateleiraDe } from './busca'
+import { andar as andarDe, chaveEndereco, medidasCarac, nomeCliente, prateleira as prateleiraDe } from './busca'
 
 const numBr = (s) => Number(String(s).replace(',', '.'))
 
@@ -115,15 +115,19 @@ export async function exportarExcel(itens, nomeInventario, alteracoes = []) {
   const titulos = ['Situação do registro', 'Categoria', 'Material', 'Descrição', 'Complemento', 'Identificador', 'Lote/registro', 'Cliente', 'Nome do cliente', 'Pedido',
     'Comprimento (m)', 'Largura (m)', 'Quantidade', 'Unidade', 'Metragem total (m²)', 'Metros lineares (m)', 'Gramatura (g/m²)', 'CFM', 'Configurador', 'Caract. gramatura', 'Caract. CFM', 'Identificador atual (CD_CARAC)', 'Endereço', 'C1', 'C2', 'C3',
     'Possível duplicada (grupo)', 'Sem lote/identificador', 'Origem', 'Cadastrar no CIGAM', 'Observação',
-    'ANTES: Material', 'ANTES: Endereço', 'ANTES: Lote', 'ANTES: Cliente', 'ANTES: Pedido', 'ANTES: Comprimento', 'ANTES: Largura', 'ANTES: Gramatura', 'ANTES: CFM', 'Obs. alterada', 'Alterações (todas)']
+    'ANTES: Material', 'ANTES: Endereço', 'ANTES: Lote', 'ANTES: Cliente', 'ANTES: Pedido', 'ANTES: Comprimento', 'ANTES: Largura', 'ANTES: Gramatura', 'ANTES: CFM', 'Obs. alterada', 'Alterações (todas)',
+    'Cliente no cadastro', 'Cidade', 'UF', 'Representante (cód.)',
+    'Contado C1', 'Pesos C1', 'Contado C2', 'Pesos C2', 'Contado C3', 'Pesos C3']
   const n = (v) => (v == null || v === '' ? null : Number(v))
   const linhas = itens.map((i) => {
     const mt = metragem(i), o = orig.get(i.id) || {}
     return [situacao(i), i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
-      i.cliente_codigo, i.cliente_nome, i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, mt.m2, mt.ml, gramatura(i), cfm(i), i.configurador, caracGramatura(i), caracCfm(i), i.cd_carac, i.endereco,
+      i.cliente_codigo, nomeCliente(i), i.pedido, n(i.comprimento), n(i.largura), n(i.quantidade), i.unidade, mt.m2, mt.ml, gramatura(i), cfm(i), i.configurador, caracGramatura(i), caracCfm(i), i.cd_carac, i.endereco,
       sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.origem, i.cadastrar_cigam ? 'Sim' : '', i.observacao,
       ant(i, 'material', [i.cd_material, i.descricao].filter(Boolean).join(' ')), ant(i, 'endereco', i.endereco), ant(i, 'lote', i.lote), ant(i, 'cliente', i.cliente_codigo), ant(i, 'pedido', i.pedido),
-      ant(i, 'comprimento', n(i.comprimento)), ant(i, 'largura', n(i.largura)), ant(i, 'gramatura', gramatura(i)), ant(i, 'cfm', cfm(i)), o.obs ? 'Sim' : '', (porItem.get(i.id) || []).join(' | ')]
+      ant(i, 'comprimento', n(i.comprimento)), ant(i, 'largura', n(i.largura)), ant(i, 'gramatura', gramatura(i)), ant(i, 'cfm', cfm(i)), o.obs ? 'Sim' : '', (porItem.get(i.id) || []).join(' | '),
+      i.cli?.cliente || (i.cliente_codigo ? 'código não está no cadastro do Radar' : ''), i.cli?.cidade, i.cli?.uf, i.cli?.codigo_representante,
+      ...[1, 2, 3].flatMap((k) => [i.c?.[k]?.achou ? n(i.c[k].quantidade) : null, (i.pes?.[k] || []).map((p) => Number(p.peso).toLocaleString('pt-BR', { maximumFractionDigits: 3 })).join(' + ')])]
   })
   const XLSX = await import('xlsx')
   const aba = XLSX.utils.aoa_to_sheet([titulos, ...linhas])
@@ -232,7 +236,7 @@ export async function exportarPorEndereco(itens, nomeInventario, alteracoes = []
   ws.addRow(['"Endereço antigo" = peça ainda com o local da planilha (5,6M/SERRA...): ainda não passou para P1..P5.'])
 
   // ---- lista com faixa por prateleira/andar
-  const colL = [['Endereço', 26], ['Situação', 15], ['Material', 12], ['Descrição', 38], ['Complemento', 22], ['Lote / registro', 16], ['Cliente', 22], ['Medida (m)', 14], ['m²', 10],
+  const colL = [['Endereço', 26], ['Situação', 15], ['Material', 12], ['Descrição', 38], ['Complemento', 22], ['Lote / registro', 16], ['Cód. cliente', 11], ['Cliente', 34], ['Cidade / UF', 22], ['Medida (m)', 14], ['m²', 10],
     ['Gramatura', 10], ['CFM', 8], ['Possível duplicada', 16], ['Estava em (carga)', 24], ['Observação', 40]]
   const lista = (nome, linhas, faixa) => {
     const w = wb.addWorksheet(nome); titulo(w, `${nome} · ${nomeInventario || ''} (${linhas.length} peças)`, colL.length); cabecalho(w, colL)
@@ -241,12 +245,12 @@ export async function exportarPorEndereco(itens, nomeInventario, alteracoes = []
       const f = faixa(x)
       if (f !== atual) { atual = f; const r = w.addRow([f]); w.mergeCells(r.number, 1, r.number, colL.length); pinta(r, 'FFD9E1F2', true) }
       const i = x.i
-      const r = w.addRow([i.endereco || 'sem endereço', x.sit, i.cd_material, i.descricao, i.complemento, i.lote, i.cliente_nome, x.medida, x.m2, gramatura(i), cfm(i),
+      const r = w.addRow([i.endereco || 'sem endereço', x.sit, i.cd_material, i.descricao, i.complemento, i.lote, i.cliente_codigo, nomeCliente(i), [i.cli?.cidade, i.cli?.uf].filter(Boolean).join(' / '), x.medida, x.m2, gramatura(i), cfm(i),
         x.dup ? `grupo ${x.dup}` : '', x.antes, i.observacao])
-      r.eachCell({ includeEmpty: true }, (c) => { c.border = borda; c.alignment = { vertical: 'top', wrapText: c.col === 4 || c.col === 14 } })
+      r.eachCell({ includeEmpty: true }, (c) => { c.border = borda; c.alignment = { vertical: 'top', wrapText: c.col === 4 || c.col === 8 || c.col === 16 } })
       r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR[x.sit] } }
-      if (x.dup) r.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8CBAD' } }
-      r.getCell(9).numFmt = '#,##0.00'
+      if (x.dup) r.getCell(14).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8CBAD' } }
+      r.getCell(11).numFmt = '#,##0.00'
     }
   }
   const faixaEnd = (x) => `${nomePrat(x.l)}${x.l.andar ? ` · andar ${x.l.andar}` : ''}`

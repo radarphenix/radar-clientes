@@ -24,15 +24,32 @@ export async function inventarios() {
   return data
 }
 
-/** Itens do inventário com as contagens (c1, c2, c3) já ligadas. */
+/** Itens do inventário com as contagens (c1, c2, c3) e as pesagens de cada contagem (pes[nr]) já ligadas. */
 export async function carregar(inventarioId) {
-  const [itens, contagens] = await Promise.all([
+  const [itens, contagens, pesagens] = await Promise.all([
     todas('inv_itens', '*', (q) => q.eq('inventario_id', inventarioId).eq('ativo', true)),
     todas('inv_contagens', '*, inv_itens!inner(inventario_id)', (q) => q.eq('inv_itens.inventario_id', inventarioId)),
+    todas('inv_pesagens', '*, inv_itens!inner(inventario_id)', (q) => q.eq('inv_itens.inventario_id', inventarioId)),
   ])
-  const porItem = new Map(itens.map((i) => [i.id, Object.assign(i, { c: {} })]))
+  const porItem = new Map(itens.map((i) => [i.id, Object.assign(i, { c: {}, pes: {} })]))
   for (const c of contagens) porItem.get(c.item_id)?.c && (porItem.get(c.item_id).c[c.nr] = c)
+  await ligarClientes(itens)
+  for (const p of pesagens) { const i = porItem.get(p.item_id); if (i) (i.pes[p.nr] ||= []).push(p) }
   return itens
+}
+
+// Código do cliente da peça -> cadastro de clientes do Radar (nome, cidade, UF, representante). O cadastro usa 6 dígitos (002182).
+// Pedido 29/12/2026 (relatórios). Falha aqui não impede a contagem: a peça só fica sem os dados do cadastro.
+const cod6 = (c) => { const t = String(c ?? '').trim(); return /^\d+$/.test(t) ? t.padStart(6, '0') : t }
+async function ligarClientes(itens) {
+  const codigos = [...new Set(itens.map((i) => cod6(i.cliente_codigo)).filter(Boolean))]
+  const mapa = new Map()
+  for (let k = 0; k < codigos.length; k += 200) {
+    const { data, error } = await supabase.from('clientes').select('codigo_cliente, cliente, cidade, uf, codigo_representante').in('codigo_cliente', codigos.slice(k, k + 200).flatMap((c) => [c, c.replace(/^0+/, '')]))
+    if (error) { console.warn('Inventário: cadastro de clientes não carregou', error.message); return }
+    for (const c of data) mapa.set(cod6(c.codigo_cliente), c)
+  }
+  for (const i of itens) i.cli = mapa.get(cod6(i.cliente_codigo)) || null
 }
 
 export async function materiais() {
@@ -65,6 +82,8 @@ async function rpc(nome, args) {
 }
 
 export const contar = (p) => rpc('inv_contar', { p })
+export const pesar = (p) => rpc('inv_pesar', { p })
+export const removerPesagem = (id) => rpc('inv_remover_pesagem', { p_id: id })
 export const desfazer = (item, nr) => rpc('inv_desfazer_contagem', { p_item: item, p_nr: nr })
 export const editar = (item, p) => rpc('inv_editar', { p_item: item, p })
 export const cadastrar = (p) => rpc('inv_cadastrar', { p })

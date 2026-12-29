@@ -51,7 +51,7 @@ export function nota(item, texto) {
   }
   if (!n && t.length >= 2) {
     if (norm(item.endereco).startsWith(t)) n = 3
-    else if (t.length >= 3 && (norm(item.descricao).includes(t) || norm(item.cliente_nome).includes(t) || norm(item.complemento).includes(t))) n = 2
+    else if (t.length >= 3 && (norm(item.descricao).includes(t) || norm(item.cliente_nome).includes(t) || norm(item.cli?.cliente).includes(t) || norm(item.complemento).includes(t))) n = 2
   }
   return n
 }
@@ -72,11 +72,18 @@ export function divergente(item) {
 
 export const num = (v, d = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }))
 
+/** Nome do cliente: o anotado na peça ou, se vazio, o do cadastro de clientes (pelo código). */
+export const nomeCliente = (i) => i.cliente_nome || i.cli?.cliente || ''
+
+/** Base crua em unidade (FELTRO BASE BRUTO UN): a quantidade é o nº de peças, não a área. */
+export const emUnidade = (i) => i.categoria === 'BASE_CRUA' && i.unidade === 'UN' && Number(i.quantidade) === 1
+
 export function medidaTexto(i) {
-  if (i.tipo_contagem === 'PESO') return i.quantidade != null ? `${num(i.quantidade)} kg` : ''
+  if (i.tipo_contagem === 'PESO') return i.quantidade != null ? `Planilha ${num(i.quantidade)} kg` : 'Planilha sem peso'
   const m = i.comprimento != null && i.largura != null ? `${num(i.comprimento)} × ${num(i.largura)}`
     : medidasCarac(i).map((x) => `${num(x.CO)} × ${num(x.LA)}`).join(' · ')
   if (i.quantidade == null) return m
+  if (emUnidade(i)) return [m, `${num(i.quantidade, 0)} un`].filter(Boolean).join(' · ')
   return m ? `${m} = ${num(i.quantidade)} m²` : `${num(i.quantidade)} m²`
 }
 
