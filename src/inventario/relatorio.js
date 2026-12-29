@@ -149,7 +149,7 @@ const POSICAO = { SER: 'SERRA', CETRO: 'CENTRO', TORRES: 'TO' }
 function localAntigo(e) {
   const p = String(e).toUpperCase().split('/').map((x) => POSICAO[x.trim()] || x.trim()).filter(Boolean)
   const andar = (String(e).match(/(\d+)\s*[º°o]?\s*$/i) || [])[1] || ''
-  const lado = p.find((x) => x === 'SERRA' || x === 'MAR') || '?'
+  const lado = p.find((x) => x === 'SERRA' || x === 'MAR') || 'sem lado'
   const pos = p.find((x) => ['AS', 'CENTRO', 'TO'].includes(x)) || '?'
   return { prat: `5,6M ${lado}`, andar, vao: `5,6M/${lado}/${pos}/${andar}º` }
 }
@@ -160,77 +160,106 @@ const local = (e) => {
   if (!v) return { prat: 'SEM ENDEREÇO', andar: '', vao: '' }
   return { prat: prateleiraDe(v) || v, andar: andarDe(v) || '', vao: v }
 }
-const nao_achada = (i) => Object.keys(i.c || {}).length > 0 && !conferida(i)
-
-/** Resultado da peça: Conferida no lugar / Conferida em outro endereço / Não achada / Falta conferir / Nova (Radar). */
-function resultado(i, esperado) {
-  const nova = i.origem === 'RADAR' || !i.oracle_id
-  if (nova) return conferida(i) ? 'Nova (cadastrada no Radar)' : 'Nova, falta conferir'
-  if (conferida(i)) return vaoDe(esperado) === vaoDe(i.endereco) ? 'Conferida no lugar' : 'Conferida em outro endereço'
-  if (nao_achada(i)) return 'Não achada'
-  return 'Falta conferir'
+const naoAchada = (i) => Object.keys(i.c || {}).length > 0 && !conferida(i)
+const ehNova = (i) => i.origem === 'RADAR' || !i.oracle_id
+/** Uma situação só por peça (pela última leitura): Conferida / Não achada / Falta conferir; "Nova" quando cadastrada no Radar. */
+function situacaoPeca(i) {
+  if (conferida(i)) return ehNova(i) ? 'Nova (Radar)' : 'Conferida'
+  return naoAchada(i) ? 'Não achada' : 'Falta conferir'
 }
+const COR = { 'Conferida': 'FFC6EFCE', 'Nova (Radar)': 'FFBDD7EE', 'Falta conferir': 'FFFFEB9C', 'Não achada': 'FFFFC7CE' }
 
+/**
+ * Relatório por endereço (v2, 28/12/2026 - o 1º ficou confuso): tudo pelo endereço ATUAL da peça.
+ * Resumo (prateleira x andar, com subtotal), Por endereço (lista de percurso com faixa por prateleira/andar),
+ * Faltam conferir e Possíveis duplicadas (por grupo). O endereço da carga só aparece como informação quando mudou.
+ */
 export async function exportarPorEndereco(itens, nomeInventario, alteracoes = []) {
   const dup = possiveisDuplicadas(itens)
   const orig = valoresOriginais(alteracoes)
-  const linhasDet = []
-  const novoTot = () => ({ esperadas: 0, noLugar: 0, saiu: 0, chegou: 0, novas: 0, naoAchadas: 0, faltam: 0, dup: 0, m2Esp: 0, m2Enc: 0 })
-  const porVao = new Map(), porAndar = new Map()
-  const soma = (mapa, chave, loc, f) => { if (!mapa.has(chave)) mapa.set(chave, { loc, t: novoTot() }); f(mapa.get(chave).t) }
-  const em = (loc, f) => { soma(porVao, loc.vao || loc.prat, loc, f); soma(porAndar, loc.prat + '|' + loc.andar, loc, f) }
+  const peca = itens.map((i) => {
+    const l = local(i.endereco), o = orig.get(i.id) || {}
+    const antes = 'endereco' in o && vaoDe(o.endereco) !== vaoDe(i.endereco) ? (o.endereco || 'sem endereço') : ''
+    const m = medidaCm(i), mt = metragem(i)
+    return { i, l, sit: situacaoPeca(i), antes, dup: dup.get(i.id) || null, m2: mt.m2,
+      medida: m ? `${(m.co / 100).toLocaleString('pt-BR')} x ${(m.la / 100).toLocaleString('pt-BR')}` : '' }
+  })
+  const nomePrat = (l) => (l.prat.startsWith('5,6M') ? `${l.prat} (endereço antigo)` : l.prat)
+  const grupo = (l) => (/^P\d+$/.test(l.prat) ? 0 : l.prat.startsWith('5,6M') ? 1 : l.prat === 'SEM ENDEREÇO' ? 3 : 2)
+  const ordem = (a, b) => grupo(a.l) - grupo(b.l) || a.l.prat.localeCompare(b.l.prat, 'pt-BR', { numeric: true })
+    || String(a.l.andar).localeCompare(String(b.l.andar), 'pt-BR', { numeric: true }) || chaveEndereco(a.l.vao).localeCompare(chaveEndereco(b.l.vao)) || String(a.i.descricao).localeCompare(String(b.i.descricao), 'pt-BR')
+  peca.sort(ordem)
 
-  for (const i of itens) {
-    const o = orig.get(i.id) || {}
-    const espTxt = 'endereco' in o ? o.endereco : i.endereco
-    const nova = i.origem === 'RADAR' || !i.oracle_id
-    const res = resultado(i, espTxt)
-    const m2 = metragem(i).m2 || 0
-    const lEsp = local(espTxt), lAtu = local(i.endereco)
-    if (!nova) em(lEsp, (t) => {
-      t.esperadas++; t.m2Esp += m2
-      if (res === 'Conferida no lugar') t.noLugar++
-      else if (res === 'Conferida em outro endereço') t.saiu++
-      else if (res === 'Não achada') t.naoAchadas++
-      else t.faltam++
-    })
-    if (res === 'Conferida no lugar') em(lAtu, (t) => { t.m2Enc += m2 })
-    if (res === 'Conferida em outro endereço') em(lAtu, (t) => { t.chegou++; t.m2Enc += m2 })
-    if (nova) em(lAtu, (t) => { t.novas++; if (conferida(i)) t.m2Enc += m2 })
-    if (dup.has(i.id)) em(lAtu, (t) => { t.dup++ })
-    linhasDet.push([lAtu.prat, lAtu.andar, lAtu.vao, res, espTxt || '', i.endereco || '', i.desc_categoria || i.categoria, i.cd_material, i.descricao, i.complemento, i.identificador, i.lote,
-      i.cliente_nome, metragem(i).m2, gramatura(i), cfm(i), sit(i.c?.[1]), sit(i.c?.[2]), sit(i.c?.[3]), dup.get(i.id) || null, semInformacao(i) ? 'Sim' : '', i.observacao])
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  const fino = { style: 'thin', color: { argb: 'FFBFBFBF' } }
+  const borda = { top: fino, bottom: fino, left: fino, right: fino }
+  const pinta = (row, argb, bold) => row.eachCell({ includeEmpty: true }, (c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } }; if (bold) c.font = { bold: true, color: { argb: argb === 'FF1F4E78' ? 'FFFFFFFF' : 'FF000000' } }; c.border = borda })
+  const titulo = (ws, texto, ncol) => {
+    ws.mergeCells(1, 1, 1, ncol); const c = ws.getCell(1, 1); c.value = texto; c.font = { bold: true, size: 14 }
+    ws.mergeCells(2, 1, 2, ncol); ws.getCell(2, 1).value = `Gerado em ${new Date().toLocaleString('pt-BR')} · ${itens.length} peças`
+    ws.getCell(2, 1).font = { italic: true, color: { argb: 'FF666666' } }
   }
-  linhasDet.sort((a, b) => chaveEndereco(a[5] || a[0]).localeCompare(chaveEndereco(b[5] || b[0])) || String(a[8]).localeCompare(String(b[8]), 'pt-BR'))
+  const cabecalho = (ws, cols) => { const r = ws.addRow(cols.map((c) => c[0])); pinta(r, 'FF1F4E78', true); ws.views = [{ state: 'frozen', ySplit: 3 }]; cols.forEach((c, k) => { ws.getColumn(k + 1).width = c[1] }) }
 
-  const r2 = (v) => Math.round(v * 100) / 100
-  const colsTot = ['Esperadas (carga)', 'Conferidas no lugar', 'Saíram (achadas em outro endereço)', 'Chegaram de outro endereço', 'Novas (cadastradas no Radar)',
-    'Encontradas aqui (total)', 'Não achadas', 'Faltam conferir', 'Possíveis duplicadas', 'm² esperado', 'm² encontrado', '% conferido']
-  const valTot = (t) => [t.esperadas, t.noLugar, t.saiu, t.chegou, t.novas, t.noLugar + t.chegou + t.novas, t.naoAchadas, t.faltam, t.dup, r2(t.m2Esp), r2(t.m2Enc),
-    t.esperadas ? Math.round(((t.noLugar + t.saiu + t.naoAchadas) / t.esperadas) * 100) / 100 : null]
-  const ordenar = (m) => [...m.values()].sort((a, b) => chaveEndereco(a.loc.vao || a.loc.prat).localeCompare(chaveEndereco(b.loc.vao || b.loc.prat)))
-  const andares = [...porAndar.values()].sort((a, b) => a.loc.prat.localeCompare(b.loc.prat, 'pt-BR', { numeric: true }) || String(a.loc.andar).localeCompare(String(b.loc.andar), 'pt-BR', { numeric: true }))
-  const geral = novoTot()
-  for (const { t } of andares) for (const k of Object.keys(geral)) geral[k] += t[k]
-
-  const XLSX = await import('xlsx')
-  const livro = XLSX.utils.book_new()
-  const aba = (nome, titulos, linhas, larg) => {
-    const a = XLSX.utils.aoa_to_sheet([titulos, ...linhas])
-    a['!cols'] = titulos.map((t, k) => ({ wch: larg?.[k] || Math.max(10, Math.min(36, t.length + 2)) }))
-    a['!autofilter'] = { ref: XLSX.utils.encode_range({ r: 0, c: 0 }, { r: linhas.length, c: titulos.length - 1 }) }
-    a['!freeze'] = { xSplit: 0, ySplit: 1 }
-    XLSX.utils.book_append_sheet(livro, a, nome)
+  // ---- Resumo
+  const ws = wb.addWorksheet('Resumo')
+  const colR = [['Prateleira / local', 24], ['Andar', 8], ['Peças', 9], ['Conferidas', 11], ['Faltam conferir', 14], ['Não achadas', 12], ['Novas (Radar)', 13], ['Possíveis duplicadas', 18], ['m²', 11], ['% pronto', 10]]
+  titulo(ws, `Inventário por endereço · ${nomeInventario || ''}`, colR.length); cabecalho(ws, colR)
+  const conta = (lista) => {
+    const n = (s) => lista.filter((x) => x.sit === s).length
+    const conf = n('Conferida') + n('Nova (Radar)'), nao = n('Não achada')
+    return [lista.length, conf, n('Falta conferir'), nao, n('Nova (Radar)'), lista.filter((x) => x.dup).length,
+      Math.round(lista.reduce((t, x) => t + (x.m2 || 0), 0) * 100) / 100, lista.length ? (conf + nao) / lista.length : 0]
   }
-  aba('Resumo por andar', ['Prateleira / local', 'Andar', ...colsTot],
-    [...andares.map(({ loc, t }) => [loc.prat, loc.andar || '(sem andar)', ...valTot(t)]), ['TOTAL', '', ...valTot(geral)]])
-  aba('Por endereço', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', ...colsTot],
-    ordenar(porVao).map(({ loc, t }) => [loc.prat, loc.andar || '(sem andar)', loc.vao || '(sem endereço)', ...valTot(t)]))
-  aba('Detalhe', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', 'Resultado', 'Endereço esperado (carga)', 'Endereço encontrado (atual)', 'Categoria', 'Material', 'Descrição', 'Complemento',
-    'Identificador', 'Lote/registro', 'Cliente', 'Metragem (m²)', 'Gramatura', 'CFM', 'C1', 'C2', 'C3', 'Possível duplicada (grupo)', 'Sem lote/identificador', 'Observação'], linhasDet)
-  const dupLinhas = linhasDet.filter((l) => l[19]).sort((a, b) => a[19] - b[19])
-  aba('Possíveis duplicadas', ['Prateleira / local', 'Andar', 'Endereço (1º vão)', 'Resultado', 'Endereço esperado (carga)', 'Endereço encontrado (atual)', 'Categoria', 'Material', 'Descrição', 'Complemento',
-    'Identificador', 'Lote/registro', 'Cliente', 'Metragem (m²)', 'Gramatura', 'CFM', 'C1', 'C2', 'C3', 'Grupo', 'Sem lote/identificador', 'Observação'], dupLinhas)
+  const linhaResumo = (rot, andar, lista, cor) => {
+    const r = ws.addRow([rot, andar, ...conta(lista)]); r.getCell(10).numFmt = '0%'; r.getCell(9).numFmt = '#,##0.00'
+    if (cor) pinta(r, cor, true); else r.eachCell({ includeEmpty: true }, (c) => { c.border = borda })
+    const falta = r.getCell(5); if (!cor && falta.value > 0) falta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR['Falta conferir'] } }
+    const nao = r.getCell(6); if (!cor && nao.value > 0) nao.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR['Não achada'] } }
+  }
+  const prats = [...new Set(peca.map((x) => x.l.prat))]
+  for (const p of prats) {
+    const daP = peca.filter((x) => x.l.prat === p)
+    const andares = [...new Set(daP.map((x) => x.l.andar))]
+    const rot = nomePrat(daP[0].l)
+    if (andares.length > 1 || andares[0]) for (const a of andares) linhaResumo(rot, a || '-', daP.filter((x) => x.l.andar === a))
+    linhaResumo(`Total ${rot}`, '', daP, 'FFD9E1F2')
+  }
+  linhaResumo('TOTAL GERAL', '', peca, 'FFA9C4EB')
+  ws.addRow([])
+  ws.addRow(['Legenda: Conferidas = achadas (inclui as novas cadastradas no Radar). % pronto = conferidas + não achadas sobre o total.'])
+  ws.addRow(['"Endereço antigo" = peça ainda com o local da planilha (5,6M/SERRA...): ainda não passou para P1..P5.'])
+
+  // ---- lista com faixa por prateleira/andar
+  const colL = [['Endereço', 26], ['Situação', 15], ['Material', 12], ['Descrição', 38], ['Complemento', 22], ['Lote / registro', 16], ['Cliente', 22], ['Medida (m)', 14], ['m²', 10],
+    ['Gramatura', 10], ['CFM', 8], ['Possível duplicada', 16], ['Estava em (carga)', 24], ['Observação', 40]]
+  const lista = (nome, linhas, faixa) => {
+    const w = wb.addWorksheet(nome); titulo(w, `${nome} · ${nomeInventario || ''} (${linhas.length} peças)`, colL.length); cabecalho(w, colL)
+    let atual = null
+    for (const x of linhas) {
+      const f = faixa(x)
+      if (f !== atual) { atual = f; const r = w.addRow([f]); w.mergeCells(r.number, 1, r.number, colL.length); pinta(r, 'FFD9E1F2', true) }
+      const i = x.i
+      const r = w.addRow([i.endereco || 'sem endereço', x.sit, i.cd_material, i.descricao, i.complemento, i.lote, i.cliente_nome, x.medida, x.m2, gramatura(i), cfm(i),
+        x.dup ? `grupo ${x.dup}` : '', x.antes, i.observacao])
+      r.eachCell({ includeEmpty: true }, (c) => { c.border = borda; c.alignment = { vertical: 'top', wrapText: c.col === 4 || c.col === 14 } })
+      r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR[x.sit] } }
+      if (x.dup) r.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8CBAD' } }
+      r.getCell(9).numFmt = '#,##0.00'
+    }
+  }
+  const faixaEnd = (x) => `${nomePrat(x.l)}${x.l.andar ? ` · andar ${x.l.andar}` : ''}`
+  lista('Por endereço', peca, faixaEnd)
+  lista('Faltam conferir', peca.filter((x) => x.sit === 'Falta conferir'), faixaEnd)
+  const dups = peca.filter((x) => x.dup).sort((a, b) => a.dup - b.dup || ordem(a, b))
+  lista('Possíveis duplicadas', dups, (x) => `Grupo ${x.dup} · medida ${x.medida} m · ${dups.filter((y) => y.dup === x.dup).length} peças`)
+
+  const buf = await wb.xlsx.writeBuffer()
   const dia = new Date().toISOString().slice(0, 10)
-  XLSX.writeFile(livro, `Inventario_por_endereco_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 50)}_${dia}.xlsx`)
+  const nome = `Inventario_por_endereco_${String(nomeInventario || '').replace(/[^\w-]+/g, '_').slice(0, 50)}_${dia}.xlsx`
+  if (typeof document === 'undefined') return { nome, buf }   // teste fora do navegador
+  const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+  const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
